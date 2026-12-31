@@ -1,0 +1,325 @@
+using UnityEngine;
+
+namespace Sahara
+{
+    public class MachineInfo
+    {
+        public string Name, Joke, Special, Model;
+        public string Path => "Gear/" + Model;
+        public int Price;
+        public double Need;               // percent of the desert that must be gone first
+        public float Speed, Turn, Radius, Rate, Tank;
+        public float Scale = 1, SeatScale = 0.8f, CamHeight, CamDistance, Front;   // Front: metres from the middle to the nose
+        public Vector3 Half, Seat, Heap, HeapSize, Mouth;
+    }
+
+    /// The things that live in the garages. No real physics: they glue themselves to the sand,
+    /// because the sand under them is exactly what they are taking away.
+    public class Machine : MonoBehaviour
+    {
+        public static readonly MachineInfo[] All =
+        {
+            new() { Name = "Trolley Turbo", Joke = "The deposit was $1. It is gone.", Special = "{Sprint}: jet engine boost", Model = "Trolley", Price = 30000, Need = 0.04,
+                Speed = 11, Turn = 120, Radius = 1.8f, Rate = 1500, Tank = 15000, CamHeight = 1.9f, CamDistance = 5.6f, Front = 1.9f,
+                Half = new(0.72f, 0.5f, 1.7f), Seat = new(0, 0.64f, -0.42f), Heap = new(0, 0.62f, 0.38f), HeapSize = new(0.44f, 0.75f, 0.50f), Mouth = new(0, 0.25f, 1.7f) },
+            new() { Name = "The Big Comb", Joke = "Gives the desert a side parting.", Special = "Rollers fold out to 6 metres", Model = "Harvester", Price = 150000, Need = 0.25,
+                Speed = 8.5f, Turn = 75, Radius = 1.9f, Rate = 7000, Tank = 90000, CamHeight = 2.9f, CamDistance = 8.5f, Front = 2.1f,
+                Half = new(1.36f, 0.5f, 1.9f), Seat = new(0, 1.55f, 0.25f), Heap = new(0, 1.62f, -1.05f), HeapSize = new(0.86f, 0.95f, 0.74f), Mouth = new(0, 0.5f, 1.7f) },
+            new() { Name = "Professor Mole", Joke = "Has a PhD in holes.", Special = "Drills deep, smells treasure", Model = "Mole", Price = 1000000, Need = 1.5,
+                Speed = 7.5f, Turn = 85, Radius = 3.9f, Rate = 36000, Tank = 550000, CamHeight = 2.8f, CamDistance = 8.5f, Front = 2.25f, Scale = 0.85f,
+                Half = new(1.12f, 0.5f, 1.9f), Seat = new(0, 1.22f, -0.45f), Heap = new(0, 1.66f, -1.42f), HeapSize = new(0.58f, 0.85f, 0.40f), Mouth = new(0, 0.9f, 2.4f) },
+            new() { Name = "Cow Abductor 9000", Joke = "The cows would like a word.", Special = "Flies: {Jump} up, {Down} down", Model = "Ufo", Price = 18000000, Need = 8,
+                Speed = 17, Turn = 0, Radius = 8.5f, Rate = 180000, Tank = 3500000, CamHeight = 2.2f, CamDistance = 9, Front = 1.5f, SeatScale = 0.5f,
+                Half = new(1.2f, 0.95f, 1.2f), Seat = new(0, 1.06f, 0), Heap = new(0, 1.08f, 0), HeapSize = new(0.52f, 0.75f, 0.52f), Mouth = new(0, 0.4f, 0) },
+        };
+
+        public int Index { get; private set; }
+        public MachineInfo Info => All[Index];
+        public float Load;
+        public float Capacity => Info.Tank * game.Upgrades.TankSize;
+        public bool Flies => Index == 3;
+        public string Help => Keys.Fill(Info.Special);
+        public float Heading => heading;
+        public float Speed => velocity.magnitude;
+        public bool AwayFromHome => Vector3.Distance(transform.position, home) > 7;
+        public bool InGarage => transform.position.z > 3.5f && transform.position.z < 13 && transform.position.x > -21.5f && transform.position.x < -4 && transform.position.y < SandField.SlabTop + 2.5f;
+        public float Steering { get; private set; }
+        /// Where the driver looks out; duck < 1 pulls the head in.
+        public Vector3 Eye(float duck) => model.TransformPoint(Info.Seat + (Flies ? new Vector3(0, 0.55f, 1.25f) : new Vector3(0, (Index == 2 ? 2.12f : 1.30f) * Info.SeatScale * duck, Index == 2 ? 0.95f : 0.05f)));
+        public Vector3 MouthPoint => transform.TransformPoint(Info.Mouth);
+
+        SaharaGame game;
+        Transform model, heap, spin, wingL, wingR, beam;
+        readonly System.Collections.Generic.List<(Transform t, float r)> wheels = new();
+        Vector3 home, velocity;
+        float heading, homeHeading, altitude, scale = 1, wings, heapShown, nextPuff, spinSpeed, bump, idle;
+        bool driven;
+        static readonly Collider[] hits = new Collider[16];
+
+        public void Build(SaharaGame g, int index, Vector3 at, float yaw)
+        {
+            game = g; Index = index; home = at; heading = homeHeading = yaw;
+            transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+            model = Kit.Model(transform, Info.Path, Vector3.zero, default, Info.Scale);
+            var box = gameObject.AddComponent<BoxCollider>();
+            box.center = new(0, 1, 0); box.size = new(Info.Half.x * 2, 1.9f, Info.Half.z * 2);
+
+            Transform Part(string id, Vector3 p, float s = 1) => Kit.Model(model, "Gear/" + id, p, default, s);
+            switch (index)
+            {
+                case 0:
+                    foreach (var x in new[] { -0.67f, 0.67f }) foreach (var z in new[] { -0.72f, 0.78f }) wheels.Add((Part("WheelS", new(x, 0.34f, z)), 0.34f));
+                    break;
+                case 1:
+                    foreach (var x in new[] { -1f, 1f })
+                    {
+                        wheels.Add((Part("WheelL", new(x * 1.02f, 0.62f, 0.42f)), 0.62f));
+                        wheels.Add((Part("WheelS", new(x * 0.82f, 0.44f, -1.45f), 1.3f), 0.44f));
+                    }
+                    spin = Part("Roller", new(0, 0.50f, 1.72f)); wingL = Part("RollerWing", Vector3.zero); wingR = Part("RollerWing", Vector3.zero);
+                    break;
+                case 2: spin = Part("Drill", new(0, 0.92f, 1.60f)); break;
+                case 3:
+                    spin = Part("UfoLights", Vector3.zero);
+                    beam = Kit.Model(game.transform, "Gear/Beam", Vector3.zero);
+                    beam.gameObject.SetActive(false);
+                    break;
+            }
+            heap = Kit.Crew(model, "Heap", Info.Heap);
+            heap.gameObject.SetActive(false);
+            foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;   // the camera ignores it
+        }
+
+        /// Left alone somewhere for this many seconds, a machine goes home by itself. The sand stays in the tank.
+        public const float Patience = 60;
+
+        void GoHome()
+        {
+            if (Vector3.Distance(game.Player.transform.position, transform.position) < 80) game.Player.Cloud(transform.position + Vector3.up, 12, 2.5f, 3);
+            SendHome();
+            game.Sfx.At("whistle", home, 0.5f, 1, 60);
+            game.Hud.Toast($"{Info.Name.ToUpperInvariant()} got bored and drove back to garage {Index + 1}.");
+        }
+
+        public void SendHome()
+        {
+            velocity = Vector3.zero; heading = homeHeading; altitude = 0; scale = 1; wings = 0; idle = 0;
+            transform.SetPositionAndRotation(home, Quaternion.Euler(0, heading, 0));
+        }
+
+        /// Close enough to climb in?
+        public bool Near(Vector3 p)
+        {
+            var l = transform.InverseTransformPoint(p);
+            return Mathf.Abs(l.x) < Info.Half.x + 1.3f && Mathf.Abs(l.z) < Info.Half.z + 1.5f && Mathf.Abs(l.y) < 4;
+        }
+
+        /// A free spot beside the machine for the driver, if there is one.
+        public bool ExitSpot(out Vector3 spot)
+        {
+            float side = Info.Half.x * scale + 0.75f, along = Info.Half.z * scale + 0.9f;
+            foreach (var o in new[] { new Vector3(-side, 0, 0), new(side, 0, 0), new(0, 0, along), new(0, 0, -along) })
+            {
+                var p = transform.position + Quaternion.Euler(0, heading, 0) * o;
+                p.y = Floor(p.x, p.z) + 0.05f;
+                if (!Hits(p + Vector3.up * 0.95f, new(0.42f, 0.45f, 0.42f), Quaternion.identity)) { spot = p; return true; }
+            }
+            spot = default;
+            return false;
+        }
+
+        float Floor(float x, float z)
+        {
+            float y = game.Sand.Height(x, z);
+            return Mathf.Abs(x) <= SandField.SlabX && Mathf.Abs(z) <= SandField.SlabZ ? Mathf.Max(y, SandField.SlabTop) : y;
+        }
+
+        // Layer 4 is the base slab: machines drive on it, so it is no obstacle.
+        bool Hits(Vector3 centre, Vector3 half, Quaternion rot)
+        {
+            int n = Physics.OverlapBoxNonAlloc(centre, half, hits, rot, ~(1 << 4), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (!hits[i].transform.IsChildOf(transform) && !(hits[i] is CharacterController)) return true;
+            return false;
+        }
+
+        bool Blocked(Vector3 p, float yaw, float size) =>
+            Hits(p + Vector3.up * (0.65f + Info.Half.y) * size, Info.Half * size, Quaternion.Euler(0, yaw, 0));
+
+        /// One frame of driving. Returns the sand that was picked up.
+        public float Drive(Vector2 input, bool boost, bool up, bool down, bool work, float cameraYaw)
+        {
+            driven = true;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            Steering = Mathf.MoveTowards(Steering, input.x, dt * 5);
+            bool full = Load >= Capacity - 0.01f, on = work && !full;
+            float top = Info.Speed * game.Upgrades.DriveSpeed * (on ? 0.7f : 1);
+            if (Index == 0 && boost) top *= 1.9f;
+
+            if (Flies)
+            {
+                var wish = Quaternion.Euler(0, cameraYaw, 0) * Vector3.ClampMagnitude(new Vector3(input.x, 0, input.y), 1) * (InGarage ? 4 : top);
+                velocity = Vector3.MoveTowards(velocity, wish, 26 * dt);
+                heading = Mathf.LerpAngle(heading, cameraYaw, 4 * dt);
+                altitude = Mathf.Clamp(altitude + ((up ? 1 : 0) - (down ? 1 : 0)) * 9 * dt, InGarage ? 0.2f : 4.5f, 18);
+                float grown = Mathf.MoveTowards(scale, InGarage ? 1 : 1.8f, 0.9f * dt);
+                if (grown <= scale || !Blocked(transform.position, heading, grown)) scale = grown;
+            }
+            else
+            {
+                var forward = Quaternion.Euler(0, heading, 0) * Vector3.forward;
+                float along = Vector3.Dot(velocity, forward);
+                float want = input.y * (input.y < 0 ? top * 0.5f : top) * (InGarage ? 0.5f : 1);
+                along = Mathf.MoveTowards(along, want, (Mathf.Abs(want) < Mathf.Abs(along) ? 26 : boost ? 22 : 13) * dt);
+                // Steering needs a bit of speed; the mole has tracks and turns on the spot.
+                float grip = Index == 2 ? 1 : Mathf.Clamp01(Mathf.Abs(along) / 3);
+                float turned = heading + input.x * Info.Turn * grip * (along < -0.1f ? -1 : 1) * dt;
+                if (!Blocked(transform.position, turned, 1) || Blocked(transform.position, heading, 1)) heading = turned;
+                velocity = Quaternion.Euler(0, heading, 0) * Vector3.forward * along;
+            }
+            Travel(dt);
+
+            float got = 0;
+            wings = Mathf.MoveTowards(wings, Index == 1 && !InGarage ? 1 : 0, dt * 1.6f);
+            if (on)
+            {
+                float litres = Mathf.Min(Info.Rate * game.Upgrades.Suction * dt, Capacity - Load);
+                if (Index == 1)
+                    for (int i = -1; i <= 1; i++) got += Dig(new Vector3(i * 2.1f * wings, 0, 2.3f), litres / 3);
+                else got = Dig(new Vector3(0, 0, Flies ? 0 : Info.Front + Info.Radius * 0.35f), litres);
+                Load = Mathf.Min(Capacity, Load + got);
+            }
+            spinSpeed = Mathf.Lerp(spinSpeed, on ? 1 : Flies ? 0.25f : 0, dt * 4);
+            if (beam)
+            {
+                beam.gameObject.SetActive(on);
+                var p = transform.position; float ground = game.Sand.Height(p.x, p.z);
+                beam.position = new(p.x, ground, p.z);
+                float r = Info.Radius * (0.75f + 0.05f * Mathf.Sin(Time.time * 17));
+                beam.localScale = new(r, Mathf.Max(0.1f, p.y + 0.45f * scale - ground), r);
+            }
+            if (Time.time > nextPuff && !Flies && Speed > 3)
+            {
+                nextPuff = Time.time + (boost && Index == 0 ? 0.02f : 0.09f);
+                game.Player.Puff(transform.TransformPoint(new Vector3(Random.Range(-0.6f, 0.6f), boost && Index == 0 ? 0.9f : 0.2f, -1.8f)), 1);
+            }
+            return got;
+        }
+
+        float Dig(Vector3 local, float litres)
+        {
+            var at = transform.position + Quaternion.Euler(0, heading, 0) * local;
+            float got = game.Sand.Dig(at, Info.Radius, litres);
+            at.y = game.Sand.Height(at.x, at.z);
+            if (got > 0) game.Player.Stream(at, MouthPoint, (Flies ? 260 : 130) * Time.deltaTime, Info.Radius * 0.55f);
+            return got;
+        }
+
+        void Travel(float dt)
+        {
+            var from = transform.position;
+            bool stuck = Blocked(from, heading, scale);       // already inside something: let it out
+            var step = velocity * dt;
+            var to = from + step;
+            if (!stuck && Blocked(to, heading, scale))
+            {
+                var alongX = from + new Vector3(step.x, 0, 0); var alongZ = from + new Vector3(0, 0, step.z);
+                if (Speed > 5) { bump = 1; game.Sfx.Play("crash", 0.7f); }
+                if (!Blocked(alongX, heading, scale)) to = alongX;
+                else if (!Blocked(alongZ, heading, scale)) to = alongZ;
+                else to = from;
+                velocity = Vector3.MoveTowards(velocity, Vector3.zero, 70 * dt);
+            }
+            to = Terrain.Keep(to, 2);
+            float y = Rest(to) + (Flies ? altitude + 0.12f * Mathf.Sin(Time.time * 2) * Mathf.Clamp01(altitude) : 0);
+            var raised = new Vector3(to.x, Mathf.MoveTowards(from.y, y, 20 * dt)      /* fast enough for the mountains */, to.z);
+            if (stuck || !Flies || !Blocked(raised, heading, scale)) to = raised; else altitude = Mathf.Max(0, Mathf.MoveTowards(altitude, from.y - Rest(to), 20 * dt));
+            transform.position = to;
+            Lean(dt);
+        }
+
+        float Rest(Vector3 p)
+        {
+            if (Flies) return Floor(p.x, p.z);
+            var f = Quaternion.Euler(0, heading, 0) * Vector3.forward * Info.Half.z * 0.75f;
+            return (Floor(p.x, p.z) + Floor(p.x + f.x, p.z + f.z) + Floor(p.x - f.x, p.z - f.z)) / 3;
+        }
+
+        void Lean(float dt)
+        {
+            var flat = Quaternion.Euler(0, heading, 0);
+            Quaternion want;
+            if (Flies)
+            {
+                var l = Quaternion.Inverse(flat) * velocity;
+                want = flat * Quaternion.Euler(l.z * 0.9f, 0, -l.x * 0.9f);
+            }
+            else
+            {
+                var p = transform.position; var f = flat * Vector3.forward * Info.Half.z * 0.8f; var r = flat * Vector3.right * Info.Half.x * 0.9f;
+                float dz = Floor(p.x + f.x, p.z + f.z) - Floor(p.x - f.x, p.z - f.z), dx = Floor(p.x + r.x, p.z + r.z) - Floor(p.x - r.x, p.z - r.z);
+                want = flat * Quaternion.Euler(-Mathf.Clamp(Mathf.Atan2(dz, 2 * f.magnitude) * Mathf.Rad2Deg, -32, 32), 0, Mathf.Clamp(Mathf.Atan2(dx, 2 * r.magnitude) * Mathf.Rad2Deg, -25, 25));
+            }
+            transform.rotation = Quaternion.Slerp(transform.rotation, want, 9 * dt);
+        }
+
+        void Update()
+        {
+            if (game == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (!driven)
+            {
+                // Nobody inside: roll out, land, or sink along with the sand.
+                velocity = Vector3.zero; spinSpeed = Mathf.Lerp(spinSpeed, 0, dt * 2);
+                altitude = Mathf.MoveTowards(altitude, 0, 6 * dt);
+                if (beam) beam.gameObject.SetActive(false);
+                if (Mathf.Abs(transform.position.y - Rest(transform.position)) > 0.03f) Travel(dt);
+            }
+            idle = driven || !AwayFromHome ? 0 : idle + Time.deltaTime;
+            driven = false;
+            if (idle > Patience && !game.Finale.Running && Vector3.Distance(game.Player.transform.position, home) > 5) GoHome();
+
+            float along = Vector3.Dot(velocity, transform.forward);
+            foreach (var (t, r) in wheels) t.Rotate(along * dt / r * Mathf.Rad2Deg, 0, 0, Space.Self);
+            if (Index == 1)
+            {
+                spin.Rotate(spinSpeed * 620 * dt, 0, 0, Space.Self);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var w = s < 0 ? wingL : wingR;
+                    w.gameObject.SetActive(wings > 0.02f);
+                    w.localPosition = new(s * Mathf.Lerp(0.5f, 2.35f, wings), 0.50f, 1.72f);
+                    w.localScale = new(Mathf.Lerp(0.05f, 1, wings), 1, 1);
+                    w.localRotation = spin.localRotation;
+                }
+            }
+            else if (Index == 2) spin.Rotate(0, 0, -spinSpeed * 760 * dt, Space.Self);
+            else if (Index == 3) { spin.Rotate(0, spinSpeed * 200 * dt, 0, Space.Self); model.localScale = Vector3.one * scale; }
+
+            bump = Mathf.MoveTowards(bump, 0, dt * 4);
+            if (Index != 3) model.localScale = Info.Scale * new Vector3(1 + bump * 0.05f, 1, 1 - bump * 0.08f);
+            float shake = Index < 3 ? spinSpeed * 0.012f * Mathf.Sin(Time.time * 55) : 0;
+            model.localPosition = new(0, shake, 0);
+
+            float f = heapShown = Mathf.Lerp(heapShown, Load / Capacity, dt * 6);
+            heap.gameObject.SetActive(f > 0.01f);
+            float k = Mathf.Pow(f, 0.35f);
+            heap.localScale = new(Info.HeapSize.x * k, 0.04f + Info.HeapSize.y * f, Info.HeapSize.z * k);
+        }
+
+        /// Where the driver stands, and how much smaller he has to be. He ducks inside the garage.
+        public void PlaceDriver(Transform driver, Transform looks)
+        {
+            driver.SetPositionAndRotation(model.TransformPoint(Info.Seat), transform.rotation);
+            float s = Info.SeatScale * (Flies ? scale : 1);
+            bool duck = InGarage && !Flies;
+            looks.localScale = Vector3.Lerp(looks.localScale, new Vector3(s, s * (duck ? 0.55f : 1), s), Time.deltaTime * 8);
+        }
+
+        public void CameraRig(out Vector3 pivot, out float distance)
+        {
+            pivot = transform.position + Vector3.up * Info.CamHeight * scale;
+            distance = Info.CamDistance * Mathf.Lerp(1, scale, 0.9f);
+        }
+    }
+}

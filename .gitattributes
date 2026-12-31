@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+*.unity text
+*.prefab text
+*.bytes binary
+*.fbx binary
+*.wav binary
+*.hdr binary
