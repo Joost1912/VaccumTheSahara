@@ -122,6 +122,16 @@ namespace Sahara
             return true;
         }
 
+        /// Is there room for one more of this kind?
+        public bool Fits(int kind) => Carries(kind) || pockets.Count < Slots - 1;
+
+        /// What the others need to know to draw this player.
+        public Look Describe() => new()
+        {
+            At = transform.position, Velocity = Ride ? Vector3.zero : planar + Vector3.up * (grounded ? 0 : fall), Aim = aim, Yaw = transform.eulerAngles.y, Fullness = load / (Tool.Bag * game.Upgrades.BagSize),
+            Hand = Holding >= 0 ? Tools.FindBase + Holding : Tier, Ride = Ride ? Ride.Index : -1, Grounded = grounded, Working = working && !Ride, Pouring = Time.time < pourUntil, Emoting = Emoting
+        };
+
         public void Shake(float power, Vector3 from) => shake = Mathf.Max(shake, power * Mathf.Clamp01(1.2f - Vector3.Distance(from, transform.position) / 90));
         void Bump(float k) { body.Bump(k); arms.Kick(-k * 0.12f); }
 
@@ -200,7 +210,7 @@ namespace Sahara
         public void Emote(int which)
         {
             if (Ride || !grounded) return;
-            body.Emote(which); orbit = 0;
+            body.Emote(which); orbit = 0; game.Net.Emote(which);
             body.ShadowOnly(false);
             if (Mascot.EmoteSound(which) is string s) game.Sfx.Play(s, 0.9f, body.Info.Dozy ? 0.8f : 1, 0.08f);
         }
@@ -373,7 +383,7 @@ namespace Sahara
         public void Board(Machine m)
         {
             if (Emoting) { body.StopEmote(); Emotes(default, false, false); }
-            Ride = m;
+            Ride = m; m.Driver = game.Net.Me; game.Net.SendMachine(m);
             cc.enabled = false; grounded = true; fall = 0;
             Hold(0);
             yaw = rideYaw = m.Heading; pitch = behind ? 18 : m.Flies ? 30 : 12; lastLook = Time.time;
@@ -381,9 +391,15 @@ namespace Sahara
             game.Hud.Toast($"{m.Info.Name.ToUpperInvariant()}!  {m.Help}");
         }
 
-        public bool Leave()
+        /// force: somebody else has the machine, so this player has to get out whether there is room or not.
+        public bool Leave(bool force = false)
         {
-            if (!Ride.ExitSpot(out var spot)) { game.Hud.Toast("No room to get out here!"); return false; }
+            if (!Ride.ExitSpot(out var spot))
+            {
+                if (!force) { game.Hud.Toast("No room to get out here!"); return false; }
+                spot = Ride.transform.position + Vector3.up;
+            }
+            if (Ride.Driver == game.Net.Me) { Ride.Driver = -1; game.Net.SendMachine(Ride); }
             Ride = null; game.Sfx.Play("leave", 0.7f);
             body.transform.localScale = Vector3.one;
             HoldSlot();
@@ -501,7 +517,11 @@ namespace Sahara
         }
 
         public const long MostMoney = 9000000000000000L;
-        public void AddMoney(long amount) => Money = System.Math.Min(MostMoney, Money + amount);
+        public void AddMoney(long amount) { Money = System.Math.Min(MostMoney, Money + amount); game.Net.Earned(amount); }
+        /// What a guest has earned or spent goes into the same till. Two people can spend the same dollar, but it never goes below zero.
+        public void AddShared(long amount) { amount = System.Math.Max(-MostMoney, System.Math.Min(MostMoney, amount)); Money = System.Math.Max(0, System.Math.Min(MostMoney, Money + amount)); }
+        /// For guests: the host's till plus whatever is still on its way there.
+        public void SetShared(long money) => Money = System.Math.Max(0, System.Math.Min(MostMoney, money));
 
         /// A tool from the terminal: it goes straight into the hand.
         public void Receive(int tier)

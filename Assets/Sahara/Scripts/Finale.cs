@@ -56,7 +56,7 @@ namespace Sahara
         // Base, machines and player would cover a few pixels, so they step aside once the camera is high up.
         void Hide()
         {
-            foreach (var root in new Component[] { game.Base, game.Robots, game.Helpers, game.Player, game.Finds })
+            foreach (var root in new Component[] { game.Base, game.Robots, game.Helpers, game.Player, game.Finds, game.Net })
             {
                 foreach (var r in root.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
                 foreach (var c in root.GetComponentsInChildren<Canvas>()) if (c.enabled) { c.enabled = false; off.Add(c); }

@@ -37,6 +37,10 @@ namespace Sahara
         public MachineInfo Info => All[Index];
         public float Load;
         public float Capacity => Info.Tank * game.Upgrades.TankSize;
+        /// Who sits inside: the number of the player, or -1.
+        public int Driver = -1;
+        bool Remote => Driver >= 0 && Driver != game.Net.Me;
+        Vector3 toldAt; float toldYaw, toldTime, toldScale = 1; bool working;
         public bool Flies => Index == 3;
         public string Help => Keys.Fill(Info.Special);
         public float Heading => heading;
@@ -93,7 +97,46 @@ namespace Sahara
         /// Left alone somewhere for this many seconds, a machine goes home by itself. The sand stays in the tank.
         public const float Patience = 60;
 
-        void GoHome()
+        public void Write(Packet p) { p.Write(transform.position); p.Write(velocity); p.Write(heading); p.Write(altitude); p.Write(scale); p.Write(Load); p.Write(working); }
+
+        /// News from whoever drives it, or has just left it.
+        public void Receive(int driver, System.IO.BinaryReader r)
+        {
+            bool fresh = Driver < 0;
+            Driver = driver; toldAt = r.Vector(); velocity = Vector3.ClampMagnitude(r.Vector(), 60); toldYaw = r.Number(); altitude = r.Number(); toldScale = Mathf.Clamp(r.Number(), 0.5f, 2); Load = Mathf.Clamp(r.Number(), 0, Capacity); working = r.ReadBoolean();
+            toldTime = Time.time; idle = 0;
+            if (driver >= 0 && !(fresh && (toldAt - transform.position).sqrMagnitude > 400)) return;
+            heading = toldYaw; scale = toldScale; transform.SetPositionAndRotation(toldAt, Quaternion.Euler(0, heading, 0));
+        }
+
+        static readonly string[] engines = { "engine_trolley", "engine_harvester", "engine_mole", "engine_ufo" };
+
+        /// Somebody on another computer is driving.
+        void Follow(float dt)
+        {
+            if (Time.time - toldTime < 0.4f) toldAt += velocity * dt;
+            float k = 1 - Mathf.Exp(-12 * dt);
+            transform.position = Vector3.Lerp(transform.position, toldAt, k); heading = Mathf.LerpAngle(heading, toldYaw, k); scale = Mathf.Lerp(scale, toldScale, k);
+            Lean(dt);
+            wings = Mathf.MoveTowards(wings, Index == 1 && !InGarage ? 1 : 0, dt * 1.6f);
+            spinSpeed = Mathf.Lerp(spinSpeed, working ? 1 : Flies ? 0.25f : 0, dt * 4);
+            if (beam) ShowBeam(working);
+            game.Sfx.LoopAt(engines[Index], transform.position, 0.3f, 0.8f + Mathf.Min(2, Speed / Info.Speed) * 0.6f, 60);
+            if (!working || (transform.position - game.Player.transform.position).sqrMagnitude > 8100) return;
+            var at = transform.position + Quaternion.Euler(0, heading, 0) * new Vector3(0, 0, Flies ? 0 : Info.Front + Info.Radius * 0.35f); at.y = game.Sand.Height(at.x, at.z);
+            game.Player.Stream(at, MouthPoint, 130 * dt, Info.Radius * 0.55f);
+        }
+
+        void ShowBeam(bool on)
+        {
+            beam.gameObject.SetActive(on);
+            var p = transform.position; float ground = game.Sand.Height(p.x, p.z);
+            beam.position = new(p.x, ground, p.z);
+            float r = Info.Radius * (0.75f + 0.05f * Mathf.Sin(Time.time * 17));
+            beam.localScale = new(r, Mathf.Max(0.1f, p.y + 0.45f * scale - ground), r);
+        }
+
+        public void GoHome()
         {
             if (Vector3.Distance(game.Player.transform.position, transform.position) < 80) game.Player.Cloud(transform.position + Vector3.up, 12, 2.5f, 3);
             SendHome();
@@ -189,15 +232,9 @@ namespace Sahara
                 else got = Dig(new Vector3(0, 0, Flies ? 0 : Info.Front + Info.Radius * 0.35f), litres);
                 Load = Mathf.Min(Capacity, Load + got);
             }
+            working = on && got > 0;
             spinSpeed = Mathf.Lerp(spinSpeed, on ? 1 : Flies ? 0.25f : 0, dt * 4);
-            if (beam)
-            {
-                beam.gameObject.SetActive(on);
-                var p = transform.position; float ground = game.Sand.Height(p.x, p.z);
-                beam.position = new(p.x, ground, p.z);
-                float r = Info.Radius * (0.75f + 0.05f * Mathf.Sin(Time.time * 17));
-                beam.localScale = new(r, Mathf.Max(0.1f, p.y + 0.45f * scale - ground), r);
-            }
+            if (beam) ShowBeam(on);
             if (Time.time > nextPuff && !Flies && Speed > 3)
             {
                 nextPuff = Time.time + (boost && Index == 0 ? 0.02f : 0.09f);
@@ -267,7 +304,8 @@ namespace Sahara
         {
             if (game == null) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            if (!driven)
+            if (Remote) Follow(dt);
+            else if (!driven)
             {
                 // Nobody inside: roll out, land, or sink along with the sand.
                 velocity = Vector3.zero; spinSpeed = Mathf.Lerp(spinSpeed, 0, dt * 2);
@@ -275,9 +313,9 @@ namespace Sahara
                 if (beam) beam.gameObject.SetActive(false);
                 if (Mathf.Abs(transform.position.y - Rest(transform.position)) > 0.03f) Travel(dt);
             }
-            idle = driven || !AwayFromHome ? 0 : idle + Time.deltaTime;
+            idle = driven || Driver >= 0 || game.Net.Guest || !AwayFromHome ? 0 : idle + Time.deltaTime;
             driven = false;
-            if (idle > Patience && !game.Finale.Running && Vector3.Distance(game.Player.transform.position, home) > 5) GoHome();
+            if (idle > Patience && !game.Finale.Running && Vector3.Distance(game.Player.transform.position, home) > 5) { GoHome(); game.Net.SendHome(Index, true); }
 
             float along = Vector3.Dot(velocity, transform.forward);
             foreach (var (t, r) in wheels) t.Rotate(along * dt / r * Mathf.Rad2Deg, 0, 0, Space.Self);

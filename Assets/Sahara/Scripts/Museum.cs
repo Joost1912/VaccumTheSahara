@@ -147,15 +147,32 @@ namespace Sahara
         public void Deliver(PlayerController p, int kind)
         {
             if (Has(kind) || !p.TakeOut(kind)) return;
-            Exhibit(kind); risen = kind; raised = 1;
+            if (game.Net.Guest) { game.Net.AskExhibit(kind); return; }
+            Accept(kind, game.Net.Me);
+        }
+
+        /// The host takes an exhibit from any player. If somebody else was faster it counts as a duplicate for the gift shop.
+        public void Accept(int kind, int who)
+        {
+            if (Has(kind)) { game.Player.AddMoney(Worth(kind)); return; }
             long pay = Worth(kind) * 3;
-            p.AddMoney(pay);
+            game.Net.TellExhibit(kind, who, pay);
+            Show(kind, who, pay);
+        }
+
+        /// Everybody watches it rise.
+        public void Show(int kind, int who, long pay)
+        {
+            if (kind >= places.Length || Has(kind)) return;
+            var p = game.Player;
+            Exhibit(kind); risen = kind; raised = 1;
+            game.Reward(pay);
             game.Sfx.Play("museum", 0.9f);
-            p.Puff(places[kind].Spot.position, 6); p.Body.Cheer(2);
+            p.Puff(places[kind].Spot.position, 6); if (who == game.Net.Me) p.Body.Cheer(2);
             if (Count == places.Length)
             {
                 long bonus = (long)game.Worth(60000);
-                p.AddMoney(bonus); game.Sfx.Play("fanfare", 0.9f);
+                game.Reward(bonus); game.Sfx.Play("fanfare", 0.9f);
                 game.Hud.Toast($"THE MUSEUM IS COMPLETE!  The mayor cries. Bonus {Upgrades.Short(bonus)}!");
             }
             else game.Hud.Toast($"{FindInfo.All[kind].Name} is on display!  +{Upgrades.Short(pay)} and sand sells for 2 % more.");

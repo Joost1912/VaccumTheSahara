@@ -262,16 +262,30 @@ namespace Sahara
                 Refresh();
                 return;
             }
+            if (game.Net.Guest && u.Locked(i) == null && p.Money >= i.Price)
+            {
+                if (game.Net.Ask(i)) Say("One moment, asking the boss...");       // the host has the till
+                return;
+            }
             if (!u.Buy(i)) { flash = 0.5f; game.Sfx.Ui("deny"); if (u.Locked(i) is string why) Say(why + "."); return; }
+            Done(i);
+        }
+
+        /// The host said no.
+        public void Refused(string why) { if (!Open) return; flash = 0.5f; game.Sfx.Ui("deny"); Say(why + "."); }
+
+        /// Something has just been bought on this computer.
+        public void Done(Item i)
+        {
             game.Sfx.Ui(i.Price >= 100000 || i.Prices != null ? "bigbuy" : "buy", 0.9f);
             if (i.Category.Shelf == Shelf.Machines)
             {
-                Hide();   // the garage door is worth watching
+                if (Open) Hide();   // the garage door is worth watching
                 game.Hud.Toast($"GARAGE {i.Index + 1} IS OPEN!  {i.Name}: {i.Joke}");
                 return;
             }
             Say(i.Prices == null || i.Level == 1 ? $"NEW: {i.Name}!  {i.Joke}" : $"{i.Name} is now level {i.Level}!");
-            Select(Selected);
+            if (Open) Select(Selected);
         }
 
         void Say(string s) => hint.text = s;

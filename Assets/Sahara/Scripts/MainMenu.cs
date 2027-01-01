@@ -56,7 +56,7 @@ namespace Sahara
             Backdrop();
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             Open = true;
-            Show(Page.Home);
+            Show(Net.Farewell != null ? Page.Multiplayer : Page.Home);
         }
 
         // ---------- the scene behind the buttons ----------
@@ -167,6 +167,7 @@ namespace Sahara
 
         void HomePage()
         {
+            share = false;
             var worlds = Worlds.List();
             Logo(22, 712, 830);
             Big("Singleplayer", "play", new(70, 575), new(418, 102), () => { if (Worlds.List().Count > 0) Show(Page.Worlds); else Create("Meine Sahara"); }, true);
@@ -193,7 +194,7 @@ namespace Sahara
         void WorldsPage()
         {
             const int per = 5;
-            Header("DEINE WELTEN", () => Show(Page.Home));
+            Header(share ? "WELCHE WELT TEILST DU?" : "DEINE WELTEN", () => Show(share ? Page.Multiplayer : Page.Home));
             var all = Worlds.List();
             sheet = Mathf.Clamp(sheet, 0, Mathf.Max(0, (all.Count - 1) / per));
             for (int i = 0; i < per && sheet * per + i < all.Count; i++)
@@ -220,7 +221,7 @@ namespace Sahara
 
         void NewWorldPage()
         {
-            Header("NEUE WELT", () => Show(Page.Home));
+            Header("NEUE WELT", () => Show(share ? Page.Multiplayer : Page.Home));
             Typed = "";
             UpgradeMenu.Title(page, "Wie soll deine Wüste heißen?", 34, Palette.Cream, TextAnchor.MiddleCenter, new(560, 700), new(800, 60)).gameObject.AddComponent<Outline>().effectDistance = new(3, -3);
             var box = Plate(new(610, 580), new(700, 100), Palette.Cream, Edge);
@@ -231,6 +232,7 @@ namespace Sahara
 
         public void Type(char c)
         {
+            if (Current == Page.Multiplayer) { TypeLine(c); return; }
             if (c == '\b') { if (Typed.Length > 0) Typed = Typed.Substring(0, Typed.Length - 1); }
             else if (!char.IsControl(c) && Typed.Length < 22) Typed += c;
         }
@@ -340,12 +342,72 @@ namespace Sahara
             return false;
         }
 
+        // ---------- multiplayer ----------
+
+        bool share;                     // the next world is opened for friends
+        int writing = 1;                // 0 the name, 1 the code
+        string code = "";
+        readonly Text[] lines = new Text[2];
+        bool wasJoining; string shownTrouble;
+
         void MultiplayerPage()
         {
-            Header("MULTIPLAYER", () => Show(Page.Home));
-            var p = Plate(new(560, 520), new(800, 220), Dark, Edge);
-            UpgradeMenu.Title(p, "Kommt bald!", 54, Gold, TextAnchor.MiddleCenter, new(20, 110), new(760, 90));
-            Hud.Text(p, "Dann saugt ihr die Sahara zusammen leer.", 28, Palette.Cream, TextAnchor.MiddleCenter, new(20, 40), new(760, 60));
+            var net = game.Net;
+            share = false; wasJoining = net.Joining; shownTrouble = net.Trouble;
+            Header("MULTIPLAYER", () => { net.Cancel(); Net.Farewell = null; Show(Page.Home); });
+            if (Keyboard.current != null) Keyboard.current.onTextInput += Type;
+            void Label(string s, float x, float y) { UpgradeMenu.Title(page, s, 30, Palette.Cream, TextAnchor.MiddleLeft, new(x, y), new(780, 46)).gameObject.AddComponent<Outline>().effectDistance = new(3, -3); }
+            void Line(int i, Vector2 pos, Vector2 size)
+            {
+                var b = Add(Plate(pos, size, Palette.Cream, writing == i ? GoldEdge : Edge), Palette.Cream, Color.white, () => { writing = i; Show(Page.Multiplayer); });
+                lines[i] = UpgradeMenu.Title(b.Area, "", i == 0 ? 34 : 76, Ink, i == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, new(22, 6), size - new Vector2(44, 12));
+            }
+
+            var back = new Color(Dark.r, Dark.g, Dark.b, 0.82f);
+            Plate(new(110, 330), new(780, 575), back, new(0, 0, 0, 0)); Plate(new(960, 330), new(860, 575), back, new(0, 0, 0, 0));
+            // Left: who you are, and your own game
+            Label("Dein Name", 150, 842);
+            Line(0, new(150, 756), new(700, 84));
+            Big("Figur: " + Mascots.All[Options.Mascot].Name, "again", new(150, 650), new(700, 80), () => { Options.Mascot = (Options.Mascot + 1) % Mascots.All.Length; Show(Page.Multiplayer); });
+            Label("Eigenes Spiel", 150, 560);
+            Big("Spiel hosten", "play", new(150, 440), new(700, 110), net.Joining ? null : () => { share = true; if (Worlds.List().Count > 0) Show(Page.Worlds); else Create("Unsere Sahara"); }, !net.Joining);
+            Hud.Text(page, "Deine Freunde helfen in deiner Welt. Du speicherst für alle, das Geld teilt ihr euch.", 24, Palette.Cream, TextAnchor.UpperLeft, new(154, 350), new(690, 76)).gameObject.AddComponent<Outline>().effectDistance = new(2, -2);
+
+            // Right: somebody else's game
+            Label("Code von deinem Freund", 1000, 842);
+            Line(1, new(1000, 690), new(780, 150));
+            Big(net.Joining ? "Abbrechen" : "Beitreten", net.Joining ? "exit" : "globe", new(1000, 560), new(780, 110), () => { if (net.Joining) { net.Cancel(); Show(Page.Multiplayer); } else Join(); }, !net.Joining);
+            Hud.Text(page, $"Wer hostet, bekommt einen Code mit {Steam.CodeLength} Zeichen. Er steht auch im Pausenmenü. Den tippst du hier ein, oder du nimmst die Einladung in Steam an.", 24, Palette.Cream, TextAnchor.UpperLeft, new(1004, 400), new(770, 130)).gameObject.AddComponent<Outline>().effectDistance = new(2, -2);
+
+            string news = net.Joining ? "Verbinde mit dem Host. Große Wüsten brauchen einen Moment..." : net.Trouble ?? Net.Farewell;
+            if (news != null) Hud.Text(Plate(new(360, 78), new(1200, 82), net.Joining ? Dark : Palette.Red, Edge), news, 28, Palette.Cream, TextAnchor.MiddleCenter, new(20, 8), new(1160, 66));
+        }
+
+        void TypeLine(char c)
+        {
+            if (c == '\r' || c == '\n') { if (writing == 1 && !game.Net.Joining) Join(); return; }
+            string s = writing == 0 ? Options.Nick : code;
+            if (writing == 1 && c != '\b') { if (s.Length < Steam.CodeLength && c < 128 && char.IsLetterOrDigit(c)) code = s + char.ToUpperInvariant(c); return; }
+            if (c == '\b') { if (s.Length > 0) s = s.Substring(0, s.Length - 1); }
+            else if (!char.IsControl(c) && c != '<' && c != '>' && s.Length < 16) s += c;
+            if (writing == 0) Options.Nick = s; else code = s;
+        }
+
+        void Join() { Net.Farewell = null; game.Net.Join(code); Show(Page.Multiplayer); }
+
+        /// The code has arrived, or the game could not be opened.
+        public void Refresh() { if (Open && Current == Page.Pause) Show(Page.Pause); }
+
+        void Lobby()
+        {
+            if (Current != Page.Multiplayer) return;
+            if (wasJoining != game.Net.Joining || shownTrouble != game.Net.Trouble) { Show(Page.Multiplayer); return; }
+            var k = Keyboard.current;
+            if (k != null && k.ctrlKey.isPressed && k.vKey.wasPressedThisFrame) foreach (char c in GUIUtility.systemCopyBuffer ?? "") TypeLine(c);
+            if (k != null && k.tabKey.wasPressedThisFrame) { writing = 1 - writing; Show(Page.Multiplayer); return; }
+            string blink = Time.time % 1 < 0.5f ? "|" : "";
+            lines[0].text = Options.Nick == "" && writing != 0 ? Net.DefaultName : Options.Nick + (writing == 0 ? blink : "");
+            lines[1].text = code + (writing == 1 && code.Length < Steam.CodeLength ? blink : "");
         }
 
         void PausePage()
@@ -356,7 +418,22 @@ namespace Sahara
             Big("Weiterspielen", "play", new(740, 560), new(440, 102), Resume, true);
             Big("Einstellungen", "gear", new(750, 450), new(420, 78), () => { before = Page.Pause; Show(Page.Settings); });
             Big("Hauptmenü", "exit", new(750, 354), new(420, 78), game.BackToMenu);
-            Hud.Text(page, "Dein Spielstand wird automatisch gespeichert.", 24, Palette.Cream, TextAnchor.MiddleCenter, new(560, 290), new(800, 40));
+            var net = game.Net;
+            if (!net.Active) Big("Für Freunde öffnen", "globe", new(750, 258), new(420, 78), () => { if (net.Host()) { Time.timeScale = 1; AudioListener.pause = false; } Show(Page.Pause); });
+            else
+            {
+                var names = new List<string>(); foreach (var f in net.Friends) names.Add(f.Name);
+                var box = Plate(new(560, 226), new(800, 104), Dark, Edge);
+                UpgradeMenu.Title(box, net.Hosting ? net.Code == null ? "Code wird geholt..." : "Code für Freunde:  " + net.Code : "Du hilfst in " + game.World.Name, 30, Gold, TextAnchor.MiddleCenter, new(20, 50), new(760, 46));
+                Hud.Text(box, names.Count == 0 ? "Noch ist niemand da. Das Spiel läuft weiter, auch im Menü." : "Mit dabei: " + string.Join(", ", names), 23, Palette.Cream, TextAnchor.MiddleCenter, new(20, 10), new(760, 38));
+                if (net.Code != null)
+                {
+                    string now = net.Code;
+                    Big("Kopieren", "check", new(1380, 226), new(380, 104), () => { GUIUtility.systemCopyBuffer = now; game.Hud.Toast("Code copied!"); });
+                    if (Steam.CanInvite) Big("Einladen", "globe", new(160, 226), new(380, 104), Steam.Invite);
+                }
+            }
+            Hud.Text(page, net.Trouble ?? (net.Guest ? "Der Host speichert für alle, auch dein Werkzeug." : "Dein Spielstand wird automatisch gespeichert."), 24, Palette.Cream, TextAnchor.MiddleCenter, new(560, 176), new(800, 40));
         }
 
         // ---------- actions ----------
@@ -369,9 +446,18 @@ namespace Sahara
                 if (full == null) { Show(Page.Worlds); return; }       // both copies damaged: nothing to play
                 pending = full;
             }
+            bool open = share;
+            Enter(pending);
+            if (open && !game.Net.Host()) game.Hud.Toast("Steam is not running, so friends cannot join. You play alone for now.");
+        }
+
+        /// From the menu into a world.
+        public void Enter(World w)
+        {
+            if (Keyboard.current != null) Keyboard.current.onTextInput -= Type;
             CloseStudio();
             set.gameObject.SetActive(false); Destroy(set.gameObject);
-            game.Begin(pending);
+            game.Begin(w);
             Close();
         }
 
@@ -380,7 +466,7 @@ namespace Sahara
         public void Pause()
         {
             Open = true; openedFrame = Time.frameCount; before = Page.Pause; canvas.enabled = true;
-            Time.timeScale = 0; AudioListener.pause = true;
+            if (!game.Net.Active) { Time.timeScale = 0; AudioListener.pause = true; }       // the others play on
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             game.Save();
             Show(Page.Pause);
@@ -424,6 +510,7 @@ namespace Sahara
         {
             if (!Open) return;
             Buttons();
+            Lobby();
             if (!Open || game.Playing || !set) return;
             for (int i = 0; i < 6; i++) if (cast[i].gameObject.activeSelf) cast[i].Animate(Vector3.zero, 0, true, false, Vector3.zero, Tools.All[0], false);
             if (studio)
@@ -484,7 +571,8 @@ namespace Sahara
                 if (Current == Page.Pause) act = Resume;
                 else if (Current == Page.Settings) act = () => Show(before);
                 else if (Current == Page.Controls) act = () => Show(Page.Settings);
-                else act = () => Show(Page.Home);
+                else if (Current == Page.Multiplayer) act = () => { game.Net.Cancel(); Net.Farewell = null; Show(Page.Home); };
+                else act = () => Show(share ? Page.Multiplayer : Page.Home);
             }
             if (act == null) return;
             game.Sfx.Ui("click");

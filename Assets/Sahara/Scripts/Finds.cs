@@ -31,7 +31,7 @@ namespace Sahara
     /// Junk buried in the sand. Dig it free, walk over it, and it lands in your pockets.
     public class Finds : MonoBehaviour
     {
-        class Find { public int Id, Kind; public Transform T, Glow; public bool Seen; }
+        class Find { public int Id, Kind; public Transform T, Glow; public bool Seen; public float Asked = -99; }
         readonly List<Find> finds = new();
         SaharaGame game;
         public const int Total = 260;
@@ -112,8 +112,26 @@ namespace Sahara
         {
             var f = Closest(from, true);
             if (f == null) return -1;
-            Destroy(f.T.gameObject); finds.Remove(f);
+            Destroy(f.T.gameObject); finds.Remove(f); game.Net.TellFound(f.Id, 255);
             return f.Kind;
+        }
+
+        /// Takes a find out of the world because another player has it. False if it was already gone.
+        public bool Remove(int id) => Remove(id, out _);
+        bool Remove(int id, out int kind)
+        {
+            int i = finds.FindIndex(f => f.Id == id); kind = -1;
+            if (i < 0) return false;
+            kind = finds[i].Kind; Destroy(finds[i].T.gameObject); finds.RemoveAt(i);
+            return true;
+        }
+
+        /// For guests: the host has decided who gets it.
+        public void Gone(int id, bool mine)
+        {
+            if (!Remove(id, out int kind) || !mine || !game.Player.Pocket(kind)) return;
+            Announce(kind); game.Player.Puff(game.Player.transform.position, 5);
+            game.Net.SendKit();
         }
 
         /// What is still buried, for the save file.
@@ -158,7 +176,9 @@ namespace Sahara
                 f.T.position = new Vector3(p.x, ground + 0.15f, p.z);
                 f.T.Rotate(0, 90 * Time.deltaTime, 0);
                 if (new Vector2(p.x - player.x, p.z - player.z).sqrMagnitude > (game.Player.Ride ? 9f : 1.7f)) continue;
+                if (game.Net.Guest && game.Player.Fits(f.Kind)) { if (Time.time - f.Asked > 2) { f.Asked = Time.time; game.Net.AskFind(f.Id); } continue; }
                 if (!game.Player.Pocket(f.Kind)) continue;
+                game.Net.TellFound(f.Id, game.Net.Me);
                 Announce(f.Kind);
                 game.Player.Puff(p, 5);
                 Destroy(f.T.gameObject);

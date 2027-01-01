@@ -21,6 +21,7 @@ namespace Sahara
         public Helpers Helpers { get; private set; }
         public BirdView Bird { get; private set; }
         public EmoteWheel Wheel { get; private set; }
+        public Net Net { get; private set; }
         /// Something other than the player has the keys right now, or had them until this very frame.
         public bool Busy => Menu.Open || Main.Open || Finale.Running || Bird.Running || Base.Casino.Playing
             || Menu.ClosedFrame == Time.frameCount || Main.ClosedFrame == Time.frameCount || Bird.ClosedFrame == Time.frameCount || Base.Casino.ClosedFrame == Time.frameCount;
@@ -60,7 +61,8 @@ namespace Sahara
             System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             Time.timeScale = 1; AudioListener.pause = false; AudioListener.volume = Options.Volume;
             Terrain.Reset();
-            Sand = Child<SandField>("Sand"); Sand.Build();
+            Net = Child<Net>("Multiplayer"); Net.Build(this);
+            Sand = Child<SandField>("Sand"); Sand.Build(); Sand.Dug = Net.Dug;
             Upgrades = new Upgrades(this);
             Sfx = Child<Sfx>("Sounds"); Sfx.Build(this);
             Base = Child<Basecamp>("Base");
@@ -105,32 +107,49 @@ namespace Sahara
             Player.Dress(Options.Mascot);
             Playing = true; Hud.Visible = true;
             nextSave = Time.unscaledTime + 30;
-            Hud.Toast(!w.Saved ? "Task: clean up the Sahara. All of it. Good luck!" : "Welcome back! The sand has been waiting.");
+            Hud.Toast(Net.Guest ? "Welcome to the team! Shared money, own tools." : !w.Saved ? "Task: clean up the Sahara. All of it. Good luck!" : "Welcome back! The sand has been waiting.");
         }
 
         /// The writing goes on in the background; wait = true returns only when the file is complete.
         public void Save(bool wait = false)
         {
+            if (Net.Guest) { Net.SendKit(); nextSave = Time.unscaledTime + 30; return; }        // the host has the save file
             if (!Playing || Rehearsal) return;
             if (saving != null && !saving.IsCompleted) { if (!wait) return; saving.Wait(); }
             nextSave = Time.unscaledTime + 30;
+            Collect();
+            saving = Worlds.Save(World, Sand.Snapshot()); World.Saved = true;
+            if (wait) saving.Wait();
+        }
+
+        /// Writes the state of the game into World.
+        public void Collect()
+        {
             World.Percent = CleanPercent; World.Removed = Sand.RemovedLitres; World.Floor = floorAnnounced; World.Sold = Base.Sold; World.Message = nextMessage;
             World.Team = Upgrades.TeamNames(); World.Finds = Finds.Left();
             World.Museum = Base.Museum.Kinds(); World.Flat = Mountains.Flat(); World.Stash = Helpers.Stash;
             if (World.Tanks.Length < Machine.All.Length) World.Tanks = new float[Machine.All.Length];
             for (int i = 0; i < Machine.All.Length; i++) World.Tanks[i] = Base.Garaged(i).Load;
             Player.Store(World);
-            saving = Worlds.Save(World, Sand.Snapshot()); World.Saved = true;
-            if (wait) saving.Wait();
         }
 
         public void BackToMenu()
         {
-            Save(true);
+            Save(true); Net.Close();
             Finale.End(); Bird.End();
             Playing = false; Time.timeScale = 1;
             UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
+
+        public void StartFinale()
+        {
+            World.Done = true;
+            Bird.End(); Base.Casino.StandUp();
+            Finale.Begin();
+        }
+
+        /// Rewards from the world itself. In a shared game everybody sees them happen, but only the host puts them into the till.
+        public void Reward(long dollars) { if (!Net.Guest) Player.AddMoney(dollars); }
 
         void OnApplicationQuit() => Save(true);
 
@@ -150,11 +169,10 @@ namespace Sahara
                 saveFailed = !saveFailed;
                 if (saveFailed) Hud.Toast("SAVING FAILED! Is the disk full?");
             }
-            if (!World.Done && !Finale.Running && Sand.CleanPixels >= Sand.TotalPixels * Finale.Part)
+            if (!Net.Guest && !World.Done && !Finale.Running && Sand.CleanPixels >= Sand.TotalPixels * Finale.Part)
             {
-                World.Done = true;
-                Bird.End(); Base.Casino.StandUp();
-                Finale.Begin();
+                Net.Finale();
+                StartFinale();
                 Save();
                 return;
             }

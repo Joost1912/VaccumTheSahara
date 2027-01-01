@@ -16,3 +16,6 @@
 .vs/
 .idea/
 *.log
+
+# Legt das Steam-Paket selbst an
+/steam_appid.txt

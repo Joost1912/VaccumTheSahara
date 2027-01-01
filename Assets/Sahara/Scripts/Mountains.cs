@@ -30,6 +30,11 @@ namespace Sahara
         public int Count => flat.Count;
         public int Total => peaks.Length;
         public bool Falling => active >= 0;
+        /// The one that is falling right now, or -1.
+        public int Current => active;
+        readonly Queue<int> told = new();
+        /// For guests: the host has seen a mountain give up.
+        public void Queue(int i) { if (i < peaks.Length) told.Enqueue(i); }
         public static string NameOf(int i) => names[i % names.Length];
 
         public void Build(SaharaGame g) { game = g; peaks = Terrain.Peaks; }
@@ -112,7 +117,7 @@ namespace Sahara
             if (k < 1) return;
             flat.Add(active);
             long pay = Reward(active);
-            game.Player.AddMoney(pay);
+            game.Reward(pay);
             game.Sfx.At("boom", new Vector3(p.X, game.Sand.Height(p.X, p.Z), p.Z), 0.6f, 0.8f, 320); game.Sfx.Play("cash", 0.8f);
             game.Hud.Toast($"{NameOf(active).ToUpperInvariant()} is flat now!  It says thank you: {Upgrades.Short(pay)}");
             active = -1; before = after = null;
@@ -126,6 +131,7 @@ namespace Sahara
 
         void LookAround()
         {
+            if (game.Net.Guest) { if (told.Count > 0) Begin(told.Dequeue()); return; }
             if (Time.time < nextLook || flat.Count == peaks.Length) return;
             nextLook = Time.time + 0.12f;
             next = (next + 1) % peaks.Length;
@@ -137,7 +143,7 @@ namespace Sahara
         public void Begin(int i)
         {
             if (active >= 0 || flat.Contains(i)) return;
-            active = i;
+            active = i; game.Net.Peak(i);
             before = Terrain.Now;
             var gone = new HashSet<int>(flat) { i };
             thinking = Task.Run(() => Terrain.Without(gone));

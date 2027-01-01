@@ -17,6 +17,7 @@ namespace Sahara
         RectTransform fill, baseMarker, toastBox, promptBox, moneyBox;
         Image fillImage;
         readonly RectTransform[] ticks = new RectTransform[36];
+        readonly System.Collections.Generic.List<Text> mates = new();
         float toastUntil, pop;
         double shownMoney; long lastMoney;
 
@@ -123,6 +124,23 @@ namespace Sahara
             float dist = new Vector2(to.x, to.z).magnitude;
             Place(baseMarker, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, yaw, -88, true);
             baseDistance.text = $"{dist:0} m";
+
+            // Friends stand above the scale
+            int f = 0;
+            foreach (var friend in game.Net.Friends)
+            {
+                if ((friend.transform.position - p.transform.position).sqrMagnitude < 225) continue;      // close enough to see
+                if (f == mates.Count)
+                {
+                    var t = Text((RectTransform)transform, "", 26, Palette.Pink, TextAnchor.MiddleCenter, Vector2.zero, new(260, 30));
+                    Anchor(t.rectTransform, new(0.5f, 1), Vector2.zero); Shadow(t); mates.Add(t);
+                }
+                var there = friend.transform.position - p.transform.position; var label = mates[f++];
+                label.text = $"{friend.Name} {new Vector2(there.x, there.z).magnitude:0} m";
+                label.color = Color.Lerp(Mascots.All[friend.Mascot].Skin, Color.white, 0.6f);
+                Place(label.rectTransform, Mathf.Atan2(there.x, there.z) * Mathf.Rad2Deg, yaw, 4, true);
+            }
+            for (; f < mates.Count; f++) mates[f].gameObject.SetActive(false);
 
             // Near the end the compass points to the closest sand that is left.
             if (game.CleanPercent > 90 && !game.World.Done)

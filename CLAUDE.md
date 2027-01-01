@@ -3,7 +3,7 @@
 Diese Datei ist für alle, die hier mitarbeiten, und für ihr Claude. **Bitte zuerst lesen und nach jeder größeren
 Änderung aktualisieren** (Abschnitte „Stand“, „Offen“ und „Verlauf“).
 
-Stand: 31.12.2026
+Stand: 01.01.2027
 
 ## Worum es geht
 
@@ -12,7 +12,7 @@ mit Eimer, Staubsaugern und immer verrückteren Maschinen. Sand verkaufen, Upgra
 liegt ein riesiges Bild versteckt, das man nach und nach freilegt.
 
 - Vorbild für Stil und Gefühl: „Put Out the Sun“. Lustige Figuren, einfacher Low-Poly-Stil, viel Quatsch.
-- Ziel: Lachkick mit Freunden. **Echter Mehrspieler ist geplant, aber noch nicht gebaut.**
+- Ziel: Lachkick mit Freunden. Mehrspieler für bis zu 8 Leute ist eingebaut (siehe unten).
 - Spielzeit: etwa 4–5 Stunden für eine Person, mit etwas Neuem alle paar Minuten.
 
 ## Regeln für die Arbeit
@@ -37,6 +37,18 @@ liegt ein riesiges Bild versteckt, das man nach und nach freilegt.
 
 Spielstände liegen nicht im Repo, sondern bei jedem lokal:
 `%USERPROFILE%\AppData\LocalLow\DefaultCompany\VacuumTheSahara\Worlds` (`<id>.world` und `.bak`).
+
+## Claude mit Unity verbinden (MCP)
+
+Das Plugin „MCP for Unity“ (CoplayDev, MIT-Lizenz, fest auf v10.4.1) steht in `Packages/manifest.json` und wird beim Öffnen
+automatisch geladen. Damit kann Claude die Konsole lesen, die Szene ansehen und den Editor bedienen. Jeder richtet einmalig ein:
+
+1. `uv` installieren. Dann im Repo-Ordner in **Git Bash** (PowerShell verschluckt das `--`):
+   `claude mcp add unity --scope local -e DISABLE_TELEMETRY=true -- uvx --from mcpforunityserver==10.4.1 mcp-for-unity --transport stdio`
+2. In Unity `Window > MCP for Unity > Toggle MCP Window`: Transport auf **Stdio**, dann **Start Session**.
+3. Eine neue Claude-Sitzung starten.
+
+Plugin und Server müssen dieselbe Version haben, also immer beide zusammen aktualisieren.
 
 ## Stand: Was fertig ist
 
@@ -71,10 +83,23 @@ Spielstände liegen nicht im Repo, sondern bei jedem lokal:
 **Standardtasten:** WASD laufen, Shift rennen/Turbo, Leertaste springen/steigen, C sinken (UFO), linke Maustaste sammeln,
 E benutzen, V Kamera, B halten für Emotes, P Wüste von oben, 1–5 oder Mausrad Inventar, ESC Menü.
 
+**Mehrspieler**
+- Hauptmenü > Multiplayer: „Spiel hosten“ oder den 6-stelligen Code vom Host eintippen und „Beitreten“. Der Code steht beim Host im
+  Pausenmenü. Eine laufende Welt öffnet man im Pausenmenü mit „Für Freunde öffnen“. Einsteigen geht jederzeit.
+- Der Host besitzt Welt, Geld und Spielstand. Das Geld ist eine gemeinsame Kasse, Tools und Taschen gehören jedem selbst und
+  werden pro Gast in der Welt des Hosts gespeichert (`World.Guests`). Gäste speichern die Welt nie bei sich.
+- Läuft komplett über Steam (Paket Steamworks.NET, MIT, fest auf 2025.165.0): Der Code steckt in einer Steam-Lobby, die Daten gehen
+  direkt oder über Valves Server. Kein Port, keine IP, kein VPN. Steam muss laufen, jeder braucht einen eigenen Account.
+- Bis es eine eigene Steam-App gibt, läuft das Spiel als Valves Test-App „Spacewar“ (480). Später nur `Steam.App` in `Steam.cs` ändern.
+- Alle brauchen dieselbe Spielversion. Im Mehrspieler hält die Pause die Zeit nicht an.
+
 ## Offen
 
-- **Echter Mehrspieler.** Der Menüknopf zeigt nur „Kommt bald!“. Roulette und Emotes sind so gebaut, dass später andere
-  zuschauen können. Netzwerkcode gibt es noch keinen.
+- **Mehrspieler mit echten Leuten ausprobieren.** Getestet sind drei Spiele auf einem Rechner und die Verbindung über Valves Server
+  mit einem Test-Gast, noch nicht zwei Rechner mit zwei Steam-Accounts.
+- Steam-Einladungen sind gebaut, aber ungetestet. Solange das Spiel als „Spacewar“ läuft, muss es beim Annehmen schon offen sein, sonst
+  startet Steam das echte Spacewar. Der Knopf „Einladen“ erscheint nur, wenn Steams Overlay im Spiel läuft.
+- Für Steam braucht das Team ein Steamworks-Konto und eine eigene App-Nummer. Kein Rauswerfen von Mitspielern bisher.
 - Rückmeldung nach echtem Spielen fehlt: Lautstärke und Klang der Sounds (bisher nur technisch geprüft, nicht angehört),
   Preise, Spielgefühl.
 - Spielzeit: Der Testbot braucht 4,4 Stunden, ein langsamer Bot 4,9. Das letzte Upgrade kommt nach knapp 3 Stunden. Noch hat
@@ -101,6 +126,10 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 | `EmoteWheel`, `BirdView`, `Finale` | Emote-Menü, Vogelperspektive, Ende |
 | `Hud`, `MainMenu`, `Keys` | Anzeige, Menüs, Tastenbelegung |
 | `Sfx` | alle Sounds und Musik |
+| `Net` | Mehrspieler: hosten, beitreten, alles abgleichen |
+| `Steam` | Steam starten, Code und Lobby, Einladungen, Verbindungen annehmen und aufbauen |
+| `Link` | eine Verbindung über Steam, Nachrichtentypen |
+| `Friend` | Figur und Namensschild der Mitspieler |
 | `Worlds` | Dateiformat der Spielstände, Einstellungen |
 
 - **Modelle:** mit Blender-Skripten gebaut, in `Art/<Set>/Source~/*.py` (Unity ignoriert Ordner mit `~`). Ergebnis ist
@@ -118,6 +147,8 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 - `DuneHeight` in `Terrain.cs` und die Nummern und Positionen der Funde nicht ändern, sonst passen alte Spielstände nicht.
 - Geld ist `long`. Neue Felder in `World` (in `Worlds.cs`) brauchen einen sinnvollen Standardwert für alte Dateien.
 - Helfer werden als `"Name 1"`, `"Name 2"`, `"Name 3"` gespeichert. Artikelnamen deshalb nicht umbenennen.
+- Wer Nachrichten in `Net.cs`/`Link.cs` ändert, muss `Net.Protocol` erhöhen, sonst reden zwei Versionen aneinander vorbei.
+- Was die Welt verändert (Sand, Geld, Funde, Fahrzeuge, Käufe), muss auch über `Net` laufen, sonst sehen es die Mitspieler nicht.
 - Eine `Canvas` gehört auf ein eigenes Objekt: Sie verschiebt das Objekt, auf dem sie sitzt, samt allem darunter.
 - Schrift in Blender-Modellen über die Funktion `T()` aus `Base/Source~/base.py`, sonst zeigen Buchstaben nach innen.
 
@@ -131,6 +162,8 @@ Automatische Tests und ein Bot, der das ganze Spiel durchspielt, liegen in `Tool
 **Nie in diesem Projekt ausführen, immer in einer Kopie:** Der Test löscht Welten und baut die Szene neu.
 Teile: `menu`, `game`, `old`, `pic`, `fun`, `fun2`.
 
+Der Mehrspieler-Test liegt in `Tools/NetTest/`: drei Spiele auf einem Rechner, ebenfalls nur in einer Kopie. Steam muss dafür laufen.
+
 ## Verlauf
 
 - 30.12.2026: Idee, erster Aufbau, Basis, Figuren, Shop, Fahrzeuge, Hauptmenü.
@@ -139,3 +172,5 @@ Teile: `menu`, `game`, `old`, `pic`, `fun`, `fun2`.
 - 31.12.2026: Umzug in dieses Repo.
 - 31.12.2026: Neue Balance mit Prozent-Grenzen, Helfer und Fahrzeuge neu modelliert, Helfer selbstständig mit Pausen, Fahrzeuge
   fahren nach 1 Minute heim, Sticky Ball und die Prozent-Anzeige oben links entfernt.
+- 01.01.2027: Unity-MCP-Plugin eingebaut, Claude kann direkt mit dem Unity-Editor reden.
+- 01.01.2027: Mehrspieler über Steam mit Code eingebaut (Host und bis zu 7 Gäste), mit Test in `Tools/NetTest/`. Alle alten Testteile bestanden.
