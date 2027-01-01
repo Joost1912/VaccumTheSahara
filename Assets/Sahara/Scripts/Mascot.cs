@@ -177,9 +177,13 @@ namespace Sahara
         }
 
         /// Puts a tool in the hand; returns the point the sand flies to.
+        /// The hammer: how fast the whole figure whirls around (0-1) and where it is right now, in degrees. Slam: down it comes.
+        public float Charge, Whirl; float slam; bool whirled;
+        public void Slam() { slam = 1; Bump(2); }
+
         public Transform Hold(int newTier)
         {
-            tier = newTier;
+            tier = newTier; Charge = Whirl = slam = 0;
             var mouth = Tools.BuildModel(ToolHand, tier);
             filling = mouth.parent.GetComponent<ToolFill>();
             Fists(false, tier > 0);
@@ -326,11 +330,12 @@ namespace Sahara
             fill = Mathf.Lerp(fill, tier == 5 ? fullness : 0, dt * 6);
             inHands = Mathf.Lerp(inHands, tier == 0 ? fullness : 0, dt * 10);
             if (filling) filling.Show(fullness, dt);
-            scoop = Mathf.Max(0, scoop - dt / 0.42f);
+            scoop = Mathf.Max(0, scoop - dt / 0.42f); slam = Mathf.Max(0, slam - dt / 0.5f);
             float dip = Mathf.Sin(scoop * Mathf.PI);
             bool cupped = tier == 0 && Posing == Pose.None && (working || pouring || fullness > 0.01f || scoop > 0);
             carry = Mathf.MoveTowards(carry, cupped ? 1 : 0, dt * 5);
             hop = Mathf.MoveTowards(hop, 0, dt * 1.6f);
+            if (Charge > 0 || whirled) { whirled = Charge > 0; transform.localRotation = Quaternion.Euler(0, whirled ? Whirl : 0, 0); if (whirled) Cheer(0.3f); }
             if (pouring) Cheer(0.3f);
 
             squashVel += (-squash * 180 - squashVel * 9) * dt;
@@ -382,6 +387,8 @@ namespace Sahara
             handL.localRotation = Quaternion.Slerp(handL.localRotation, grounded ? Quaternion.Euler(75 - Mathf.Cos(step) * 25 * walk, 0, 0) : Quaternion.Euler(-60 + Mathf.Sin(t * 30) * 20, -40, 0), dt * 14);
             var aim = Quaternion.Euler(tier == 0 ? 75 : tool.Tilt, 0, 0);
             if (pouring && tier > 0) aim = Quaternion.Euler(tier == 1 ? 105 : tier == 2 ? 65 : 35, 0, 0);
+            else if (tool.Attack == Attack.Hammer) { float down = Mathf.Clamp01(slam * 2.2f); aim = Quaternion.Euler(Mathf.Lerp(Mathf.Lerp(tool.Tilt, 4, Charge * 4), 55, down), 0, 0); handR.localPosition += new Vector3(-0.1f, 0.15f, 0.35f) * (Charge * dt * 14); }
+            else if (tool.Attack == Attack.Pogo) handR.localPosition += new Vector3(-0.12f, 0, 0.12f) * (dt * 14);
             else if (tier is 1 or 2) aim = Quaternion.Euler(tool.Tilt - (tier == 1 ? 55 : -30) * dip, 0, 0);
             else if (tier > 0 && working && (aimPoint - ToolHand.position).sqrMagnitude > 0.5f)
                 aim = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(aimPoint - ToolHand.position);

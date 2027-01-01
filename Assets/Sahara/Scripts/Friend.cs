@@ -105,9 +105,18 @@ namespace Sahara
         {
             var tool = hand >= Tools.FindBase ? Tools.Treasure : Tools.All[hand];
             bool works = Now.Working && hand < Tools.FindBase;
+            Body.Charge = works && tool.Attack == Attack.Hammer ? Mathf.Min(1, Body.Charge + dt / Attacks.SwingTime) : 0; Body.Whirl += dt * 360 * (0.7f + 1.5f * Body.Charge);
             Body.Animate(Now.Velocity, hand >= Tools.FindBase ? 0 : Now.Fullness, Now.Grounded, works, Now.Aim, tool, Now.Pouring);
             if (!near) return;
-            if (works && tool.Motor)
+            if (tool.Attack != Attack.Suck)
+            {
+                if (Body.Charge > 0 && Time.time > nextScoop)
+                {
+                    nextScoop = Time.time + 0.1f; var at = transform.position + Body.transform.forward * tool.Radius * (0.3f + 0.3f * Body.Charge); at.y = game.Sand.Height(at.x, at.z) + 0.3f;
+                    game.Player.Cloud(at, 2, 1.2f, 4); game.Sfx.LoopAt("suck_sand", transform.position, 0.6f, 0.8f, 40);
+                }
+            }
+            else if (works && tool.Motor)
             {
                 game.Player.Stream(Now.Aim, nozzle.position, 120 * dt, tool.Radius * 0.5f);
                 game.Sfx.LoopAt("motor_small", transform.position, 0.25f, 0.9f + Now.Fullness * 0.45f, 30); game.Sfx.LoopAt("suck_sand", transform.position, 0.4f, 1, 30);
@@ -117,8 +126,12 @@ namespace Sahara
                 nextScoop = Time.time + 0.5f; Body.Scoop(); Body.Bump(0.8f);
                 game.Player.Stream(Now.Aim, nozzle.position, 14, tool.Radius * 0.5f); game.Sfx.At("scoop", transform.position, 0.6f, 1, 25);
             }
-            if (Now.Pouring) game.Base.Feed();
-            if (Now.Pouring) game.Player.Stream(nozzle.position, Basecamp.SellPoint + Vector3.up * 0.9f, 100 * dt, 0.12f);
+            if (Now.Pouring)
+            {
+                var truck = game.Base.Garaged(Machine.Truck); bool sells = (transform.position - Basecamp.SellPoint).sqrMagnitude < 64;
+                if (sells) game.Base.Feed();
+                if (sells || truck.Near(transform.position)) game.Player.Stream(nozzle.position, sells ? Basecamp.SellPoint + Vector3.up * 0.9f : truck.Bed, 100 * dt, 0.12f);
+            }
             if (Now.Grounded && Now.Velocity.sqrMagnitude > 4 && Time.time > nextStep) { nextStep = Time.time + 0.34f; game.Sfx.At("step_sand", transform.position, 0.35f, 1, 18); }
         }
     }

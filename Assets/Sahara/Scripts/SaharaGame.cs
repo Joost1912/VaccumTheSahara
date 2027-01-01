@@ -19,13 +19,14 @@ namespace Sahara
         public Finale Finale { get; private set; }
         public Mountains Mountains { get; private set; }
         public Helpers Helpers { get; private set; }
+        public Attacks Attacks { get; private set; }
         public BirdView Bird { get; private set; }
         public EmoteWheel Wheel { get; private set; }
         public Net Net { get; private set; }
         /// Something other than the player has the keys right now, or had them until this very frame.
         public bool Busy => Menu.Open || Main.Open || Finale.Running || Bird.Running || Base.Casino.Playing
             || Menu.ClosedFrame == Time.frameCount || Main.ClosedFrame == Time.frameCount || Bird.ClosedFrame == Time.frameCount || Base.Casino.ClosedFrame == Time.frameCount;
-        /// Tips, finds and rewards keep up with the prices, so they are never worthless.
+        /// Tips and rewards keep up with the prices, so they are never worthless.
         public double Worth(double dollars) => dollars * Upgrades.SandPrice * (1 + CleanPercent * 0.4);
         /// Set by the finale preview: this session leaves the save file alone.
         public bool Rehearsal;
@@ -76,6 +77,7 @@ namespace Sahara
             Scenery = Child<Scenery>("Scenery"); Scenery.Build(this);
             Mountains = Child<Mountains>("Mountains"); Mountains.Build(this);
             Helpers = Child<Helpers>("Helpers"); Helpers.Build(this);
+            Attacks = Child<Attacks>("Attacks"); Attacks.Build(this);
             Finale = Child<Finale>("Finale"); Finale.Build(this);
             Hud = Child<Hud>("HUD"); Hud.Build(this, Camera.main);
             Menu = Hud.gameObject.AddComponent<UpgradeMenu>(); Menu.Build(this, Hud);
@@ -89,17 +91,17 @@ namespace Sahara
         /// Leaves the main menu. The desert is still untouched at this point, so a saved one is laid over it.
         public void Begin(World w)
         {
-            World = w; Upgrades.Free = w.Free;
+            World = w; Upgrades.Free = w.Free; long owed = 0;
             if (w.Saved)
             {
                 Sand.Import(w.Sand); w.Sand = null; Mountains.Restore(w.Flat); Scenery.Tidy();
+                long back = owed = Net.Guest ? 0 : Modernize(w);
                 Upgrades.Restore(w.Team);
                 Player.Restore(w);
                 Base.Museum.Restore(w.Museum);
-                Helpers.Restore(w.Stash);
-                if (w.Team.Remove("Sticky Ball")) Player.AddMoney(15000000);        // no longer for sale: money back
+                if (back > 0) Player.AddMoney(back);
                 if (w.Owed > 0) { Player.AddMoney(w.Owed); w.Owed = 0; }
-                if (w.Version > 1) Finds.Restore(w.Finds);       // the first version had a smaller desert with other finds
+                Finds.Restore(w.Finds);
                 Base.Sold = w.Sold;
                 for (int i = 0; i < Mathf.Min(Machine.All.Length, w.Tanks.Length); i++) Base.Garaged(i).Load = Mathf.Clamp(w.Tanks[i], 0, Base.Garaged(i).Capacity);
                 nextMessage = w.Message; floorAnnounced = w.Floor;
@@ -107,6 +109,7 @@ namespace Sahara
             Player.Dress(Options.Mascot);
             Playing = true; Hud.Visible = true;
             nextSave = Time.unscaledTime + 30;
+            if (owed > 0) { Hud.Toast($"Rocco has retired! {Upgrades.Short(owed)} back, his finds are in the museum."); return; }
             Hud.Toast(Net.Guest ? "Welcome to the team! Shared money, own tools." : !w.Saved ? "Task: clean up the Sahara. All of it. Good luck!" : "Welcome back! The sand has been waiting.");
         }
 
@@ -127,7 +130,7 @@ namespace Sahara
         {
             World.Percent = CleanPercent; World.Removed = Sand.RemovedLitres; World.Floor = floorAnnounced; World.Sold = Base.Sold; World.Message = nextMessage;
             World.Team = Upgrades.TeamNames(); World.Finds = Finds.Left();
-            World.Museum = Base.Museum.Kinds(); World.Flat = Mountains.Flat(); World.Stash = Helpers.Stash;
+            World.Museum = Base.Museum.Kinds(); World.Flat = Mountains.Flat();
             if (World.Tanks.Length < Machine.All.Length) World.Tanks = new float[Machine.All.Length];
             for (int i = 0; i < Machine.All.Length; i++) World.Tanks[i] = Base.Garaged(i).Load;
             Player.Store(World);
@@ -146,6 +149,31 @@ namespace Sahara
             World.Done = true;
             Bird.End(); Base.Casino.StandUp();
             Finale.Begin();
+        }
+
+        /// Brings an older save file up to date. Returns the money for things that are no longer for sale.
+        long Modernize(World w)
+        {
+            long back = 0;
+            if (w.Team.Remove("Sticky Ball")) back += 15000000;
+            long[] raccoon = { 50000, 350000, 15000000 };
+            for (int l = 0; l < 3; l++) if (w.Team.Remove($"Rocco Raccoon {l + 1}")) back += raccoon[l];
+            void Swap(string old, int machine) { int i = w.Team.IndexOf(old); if (i >= 0) w.Team[i] = Machine.All[machine].Name; }
+            Swap("Trolley Turbo", Machine.Buggy); Swap("Professor Mole", Machine.Truck);
+
+            // Every find exists only once. What lay in the raccoon's box or in a friend's pockets goes on display
+            bool Real(int k) => k >= 0 && k < FindInfo.All.Length;
+            var shown = new System.Collections.Generic.SortedSet<int>();
+            foreach (int k in w.Museum) if (Real(k)) shown.Add(k);
+            foreach (int k in w.Stash) if (Real(k)) shown.Add(k);
+            foreach (var g in w.Guests) { foreach (int k in g.Pockets) if (Real(k)) shown.Add(k); g.Pockets = new(); }
+            w.Museum = new(shown); w.Stash = new();
+            var mine = new System.Collections.Generic.List<int>();
+            foreach (int k in w.Pockets) if (Real(k) && !shown.Contains(k) && !mine.Contains(k)) mine.Add(k);
+            w.Pockets = mine;
+            shown.UnionWith(mine);
+            w.Finds = Finds.Once(shown, w.Version > 1 ? w.Finds : new());      // the first version had a smaller desert with other finds
+            return back;
         }
 
         /// Rewards from the world itself. In a shared game everybody sees them happen, but only the host puts them into the till.

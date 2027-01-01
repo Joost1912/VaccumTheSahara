@@ -42,7 +42,7 @@ namespace Sahara.EditorTools
             if (!assetPath.StartsWith("Assets/Sahara/Art/")) return;
             var mi = (ModelImporter)assetImporter;
             // The crew model keeps its material names: they are matched with crew.txt.
-            mi.materialImportMode = assetPath.Contains("/Crew/") || assetPath.Contains("/Base/") || assetPath.Contains("/Gear/") || assetPath.Contains("/Cast/") || assetPath.Contains("/Fun/") ? ModelImporterMaterialImportMode.ImportStandard : ModelImporterMaterialImportMode.None;
+            mi.materialImportMode = assetPath.Contains("/Crew/") || assetPath.Contains("/Base/") || assetPath.Contains("/Gear/") || assetPath.Contains("/Cast/") || assetPath.Contains("/Fun/") || assetPath.Contains("/Tools/") ? ModelImporterMaterialImportMode.ImportStandard : ModelImporterMaterialImportMode.None;
             mi.importAnimation = false; mi.importCameras = false; mi.importLights = false;
         }
     }
@@ -55,7 +55,7 @@ namespace Sahara.EditorTools
         [MenuItem("Sahara/Rebuild Art")]
         public static void Bake()
         {
-            foreach (var d in new[] { "Props", "Surfaces", "Crew", "Base", "Gear", "Cast", "Fun" }) Directory.CreateDirectory(Res + d);
+            foreach (var d in new[] { "Props", "Surfaces", "Crew", "Base", "Gear", "Cast", "Fun", "Tools" }) Directory.CreateDirectory(Res + d);
             var fabrics = Directory.GetDirectories(Root + "Art/Crew/Fabrics").Select(f => f.Replace('\\', '/'));
             var folders = Directory.GetDirectories(Root + "Art/Models").Concat(Directory.GetDirectories(Root + "Art/Textures"))
                 .Select(f => f.Replace('\\', '/')).ToArray();
@@ -81,6 +81,7 @@ namespace Sahara.EditorTools
             Models("Gear", "gear");
             Models("Cast", "cast");
             Models("Fun", "fun");
+            Models("Tools", "tools");
             SandMaterial();
             Quality();
             AssetDatabase.SaveAssets();

@@ -13,7 +13,7 @@ namespace Sahara
     public enum Msg : byte
     {
         Hello, Refused, Welcome, Joined, Left, Ping, Kit, Move, Emote, Digs, Block, Stats, Money, Ask, Bought, Grant, Denied, Found, Exhibit, Peak,
-        Machine, Home, Eject, Crew, Throw, Stash, TakeBox, GiveBox, Knock, Spin, Finale
+        Machine, Home, Eject, Crew, Throw, Fill, Name, Knock, Spin, Finale, Strike
     }
 
     /// One message on its way out.

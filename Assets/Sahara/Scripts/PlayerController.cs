@@ -8,7 +8,9 @@ namespace Sahara
     {
         public int Tier { get; private set; }
         public Machine Ride { get; private set; }
-        public float Load => Ride ? Ride.Load : load;
+        /// Sitting in something that carries sand. In the buggy you keep your own bag on your lap.
+        bool Hauls => Ride && Ride.Info.Tank > 0;
+        public float Load => Hauls ? Ride.Load : load;
         public long Money { get; private set; }
 
         // The inventory: slot 0 is the tool, the others hold finds, stacked by kind.
@@ -20,7 +22,7 @@ namespace Sahara
         public int Holding => Slot > 0 && Slot <= pockets.Count ? pockets[Slot - 1].kind : -1;
         public bool Emoting => body && body.Emoting;
         public ToolInfo Tool => Tools.All[Tier];
-        public float Capacity => Ride ? Ride.Capacity : Tool.Bag * game.Upgrades.BagSize;
+        public float Capacity => Hauls ? Ride.Capacity : Tool.Bag * game.Upgrades.BagSize;
         public float Fullness => Load / Capacity;
         public string GearName => Ride ? Ride.Info.Name : Tool.Name;
         public bool Owns(int tier) => owned[tier];
@@ -52,7 +54,7 @@ namespace Sahara
         public Vector2 TestMove;
         public bool TestWork, TestBoost, TestUp;
         public void TestFill(float part) => SetLoad(part * Capacity);
-        void SetLoad(float litres) { if (Ride) Ride.Load = litres; else load = litres; }
+        void SetLoad(float litres) { if (Hauls) Ride.Load = litres; else load = litres; }
 
         public void Init(SaharaGame g, Camera c)
         {
@@ -81,7 +83,7 @@ namespace Sahara
             cam.fieldOfView = Options.View;
         }
 
-        void Hold(int tier) { bodyNozzle = body.Hold(tier); armNozzle = arms.Hold(tier); }
+        void Hold(int tier) { charge = whirl = 0; Hopping = false; bodyNozzle = body.Hold(tier); armNozzle = arms.Hold(tier); }
         /// Hands show what the chosen slot holds.
         void HoldSlot() { if (body && !Ride) Hold(Holding >= 0 ? Tools.FindBase + Holding : Tier); }
         /// What the hands are busy with, for the animations.
@@ -100,7 +102,7 @@ namespace Sahara
         public bool Pocket(int kind)
         {
             int i = pockets.FindIndex(p => p.kind == kind);
-            if (i >= 0) { pockets[i] = (kind, pockets[i].count + 1); return true; }
+            if (i >= 0) return false;       // there is only one of each
             if (pockets.Count >= Slots - 1)
             {
                 if (Time.time > nextPocketHint) { nextPocketHint = Time.time + 6; game.Hud.Toast("POCKETS FULL!  Bring your finds to the MUSEUM at the base."); game.Sfx.Play("deny", 0.6f); }
@@ -123,7 +125,7 @@ namespace Sahara
         }
 
         /// Is there room for one more of this kind?
-        public bool Fits(int kind) => Carries(kind) || pockets.Count < Slots - 1;
+        public bool Fits(int kind) => !Carries(kind) && pockets.Count < Slots - 1;
 
         /// What the others need to know to draw this player.
         public Look Describe() => new()
@@ -155,6 +157,8 @@ namespace Sahara
         void Update()
         {
             if (!game.Playing) return;
+            CountTeam();
+            if (pourInto && Time.time < pourUntil) Stream(Ride ? Ride.transform.position + Vector3.up * 1.5f : Nozzle, pourInto.Bed, 200 * Time.deltaTime, 0.15f);
             ReadInput(out var move, out var sprint, out var jump, out var work, out var use, out var up, out var down);
             if (Ride)
             {
@@ -163,7 +167,7 @@ namespace Sahara
                 return;
             }
             Emotes(move, jump, work);
-            Move(move, sprint, jump);
+            Move(move, sprint, jump, work);
             Work(work);
             game.Base.Interact(this, use);
             Footsteps();
@@ -236,16 +240,55 @@ namespace Sahara
             game.Sfx.Play(floor ? "step_hard" : game.Sand.Clear(p.x, p.z) ? "step_tile" : "step_sand", floor ? 0.34f : 0.42f, 1, 0.1f);
         }
 
-        void Move(Vector2 input, bool sprint, bool jump)
+        // ---------- pogo stick ----------
+
+        /// In the air with the pogo stick.
+        public bool Hopping { get; private set; }
+        /// How fast the hammer whirls around you, 0-1.
+        public float Spin => charge;
+        bool diving; int chain; float hopStart, lastHop;
+
+        void Boing()
         {
+            if (Time.time - lastHop > 0.6f) chain = 0;
+            fall = (7 + 1.35f * chain) * (0.5f + 0.5f * game.Upgrades.Jump); chain = Mathf.Min(chain + 1, 5);
+            grounded = diving = false; Hopping = true; hopStart = Time.time;
+            arms.Kick(-0.8f); body.Bump(-3); game.Sfx.Play("boing", 0.6f, 0.85f + 0.09f * chain);
+        }
+
+        void Crater(Vector3 at, float speed)
+        {
+            Hopping = false; lastHop = Time.time;
+            if (AtBelt || load >= Capacity - 0.01f) return;
+            float power = Mathf.Clamp01((speed - 6) / 18);
+            arms.Kick(1); body.Bump(6);
+            game.Attacks.Strike(Tool, at, at, power, Tool.Rate * Mathf.Clamp(Time.time - hopStart, 0.3f, 2) * Attacks.Bonus * (1.1f + 0.8f * power));
+        }
+
+        /// Somebody else's wave or hammer got you.
+        public void Shove(Vector3 push)
+        {
+            if (Ride || game.Busy || Emoting) return;
+            planar = new Vector3(push.x, 0, push.z); fall = push.y; grounded = Hopping = false; game.Sfx.Play("bounce", 0.7f); body.Bump(-4);
+        }
+
+        void Move(Vector2 input, bool sprint, bool jump, bool work)
+        {
+            bool pogo = Tool.Attack == Attack.Pogo && Holding < 0 && !game.Busy;
+            if (!pogo) Hopping = false;
             var dir = Quaternion.Euler(0, yaw, 0) * Vector3.ClampMagnitude(new Vector3(input.x, 0, input.y), 1);
-            float speed = (sprint ? 8.5f : 5.2f) * game.Upgrades.WalkSpeed * Mathf.Lerp(1, 0.72f, Fullness);
+            float speed = (sprint ? 8.5f : 5.2f) * game.Upgrades.WalkSpeed * Mathf.Lerp(1, 0.72f, Fullness) * (Hopping ? 1.6f : 1 + 0.5f * charge);
             planar = Vector3.MoveTowards(planar, dir * speed, 40 * Time.deltaTime);
 
             bool wasGrounded = grounded;
-            if (grounded && jump) { fall = 6.5f * game.Upgrades.Jump; grounded = wasGrounded = false; Bump(-3); game.Sfx.Play("jump", 0.45f); }
+            if (pogo && grounded && work && !AtBelt && load < Capacity - 0.01f) { Boing(); wasGrounded = false; }
+            else if (grounded && jump) { fall = 6.5f * game.Upgrades.Jump; grounded = wasGrounded = false; Bump(-3); game.Sfx.Play("jump", 0.45f); }
             else if (grounded) fall = -2;
-            else fall -= 18 * Time.deltaTime;
+            else
+            {
+                if (Hopping && !work && !diving && Time.time - hopStart > 0.15f) { diving = true; fall = Mathf.Min(fall, -15); game.Sfx.Play("swing", 0.7f, 0.8f); }
+                fall -= (diving && Hopping ? 40 : 18) * Time.deltaTime;
+            }
 
             float landing = fall;
             cc.Move((planar + Vector3.up * fall) * Time.deltaTime);
@@ -261,7 +304,8 @@ namespace Sahara
                 p.y = p.y < ground ? Mathf.Max(Mathf.MoveTowards(p.y, ground, 9 * Time.deltaTime), ground - 0.4f) : ground;
             }
             grounded = fall <= 0 && (onSand || cc.isGrounded);
-            if (grounded && !wasGrounded && landing < -3)
+            if (grounded && !wasGrounded && Hopping) Crater(p, -landing);
+            else if (grounded && !wasGrounded && landing < -3)
             {
                 Bump(Mathf.Min(5, -landing * 0.5f)); game.Sfx.Play("land", Mathf.Clamp01(-landing / 14));
                 Puff(p, 6);
@@ -289,8 +333,11 @@ namespace Sahara
                 return;
             }
             bool full = Load >= Capacity - 0.01f;
+            if (Tool.Attack != Attack.Hammer) charge = 0;
+            if (held && !full && AtBelt) { held = false; NoDigging(); }
             working = held && !full;
             float got = 0;
+            bool strikes = Tool.Attack != Attack.Suck;
 
             if (held && full && Time.time > nextFullHint)
             {
@@ -300,6 +347,7 @@ namespace Sahara
                 game.Sfx.Play("full", 0.6f);
             }
 
+            if (strikes) { Strike(); return; }
             if (working && Tool.Motor)
                 got = game.Sand.Dig(aim, Tool.Radius, Mathf.Min(Tool.Rate * Time.deltaTime, Capacity - Load));
             else if (working && Time.time >= nextScoop)
@@ -313,6 +361,74 @@ namespace Sahara
             load = Mathf.Min(Capacity, load + got);
             if (got > 0) Stream(aim, Nozzle, Tool.Motor ? 160 * Time.deltaTime : 14);
             if (working && Tool.Motor) game.Sfx.Motor(Tier, Fullness);
+        }
+
+        float charge, whirl, nextBite; int bites;
+
+        /// The tools that do not suck. The pogo stick does everything while moving, see Crater.
+        void Strike()
+        {
+            bool ready = Time.time >= nextScoop;
+            if (Tool.Attack == Attack.Hammer) { Whirl(working && ready); return; }
+            if (Tool.Attack != Attack.Tuba || !working || !ready) return;
+            nextScoop = Time.time + Attacks.TubaEvery;
+            var way = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+            game.Attacks.Strike(Tool, transform.position, transform.position + way * Tool.Reach, 1, Tool.Rate * Attacks.TubaEvery * Attacks.Bonus);
+            arms.Kick(1); body.Bump(4); Shake(0.3f, transform.position);
+            // It kicks. Blown at the ground it throws you into the sky.
+            if (pitch > 50) { fall = 11 * (0.5f + 0.5f * game.Upgrades.Jump); grounded = false; planar += way * 3; Cloud(transform.position, 14, 1.6f, 6); }
+            else planar -= way * 4;
+        }
+
+        /// Hold: round and round, faster and faster, eating everything in reach. Let go: the big slam.
+        void Whirl(bool on)
+        {
+            if (on)
+            {
+                charge = Mathf.Min(1, charge + Time.deltaTime / Attacks.SwingTime);
+                float was = whirl; whirl += Time.deltaTime * 360 * (0.7f + 1.5f * charge);
+                if (Mathf.Floor(whirl / 360) > Mathf.Floor(was / 360)) game.Sfx.Play("swing", 0.35f + 0.35f * charge, 0.75f + 0.6f * charge);
+                if (Time.time >= nextBite)
+                {
+                    nextBite = Time.time + 0.1f;
+                    float r = Tool.Radius * (0.4f + 0.35f * charge);
+                    var at = transform.position + Quaternion.Euler(0, yaw + whirl, 0) * Vector3.forward * r * 0.8f; at.y = game.Sand.Height(at.x, at.z);
+                    Bite(at, r * 0.75f, Tool.Rate * 0.1f * Attacks.Bonus * (0.3f + 0.7f * charge), false);
+                    if (++bites % 5 == 0) Bite(transform.position, 1.6f, Tool.Rate * 0.1f, false);      // no heap left under your own feet
+                    Cloud(at + Vector3.up * 0.3f, 2, 0.9f + 0.5f * charge, 4);
+                }
+                game.Sfx.Loop("suck_sand", 0.4f * charge, 0.8f);
+            }
+            else if (charge > 0)
+            {
+                if (charge > 0.25f && !game.Busy && !AtBelt && load < Capacity - 0.01f)
+                {
+                    nextScoop = Time.time + Attacks.SwingRest;
+                    var at = transform.position + Quaternion.Euler(0, yaw, 0) * Vector3.forward * 2.5f;
+                    game.Attacks.Strike(Tool, Nozzle, at, charge, Tool.Rate * 0.9f * charge * Attacks.Bonus);
+                    arms.Slam(); body.Slam();
+                }
+                charge = whirl = 0;
+            }
+            arms.Charge = body.Charge = charge; arms.Whirl = body.Whirl = whirl;
+        }
+
+        /// A hole somewhere else, made by one of this player's attacks. What comes out flies into the bag.
+        public void Bite(Vector3 at, float radius, float litres, bool loud = true)
+        {
+            float room = Tool.Bag * game.Upgrades.BagSize - load;
+            if (room < 0.01f) return;
+            float got = game.Sand.Dig(at, radius, Mathf.Min(litres, room));
+            if (got <= 0) return;
+            load += got; Stream(at, Nozzle, loud ? 45 : 12, radius * 0.5f); if (loud) game.Sfx.Play("scoop", 0.5f, 0.8f, 0.1f);
+        }
+
+        /// Around the conveyor you can sell, but not dig: otherwise nobody would ever leave it again.
+        bool AtBelt { get { var d = (Ride ? Ride.transform : transform).position - Basecamp.SellPoint; return new Vector2(d.x, d.z).magnitude < (Ride ? Basecamp.SellRide + 2.5f : Basecamp.SellWalk + 2 + Tool.Reach * 0.35f); } }
+        void NoDigging()
+        {
+            if (Time.time < nextFullHint) return;
+            nextFullHint = Time.time + 4; game.Hud.Toast("No digging at the conveyor. Go a few steps further."); game.Sfx.Play("deny", 0.5f);
         }
 
         static string Squeezed(int kind) => kind switch { 3 => "squeak", 11 => "bounce", 13 => "camelbell", 14 => "sparkle", 7 or 5 or 19 => "chip", 6 or 8 or 10 or 20 => "radio", 16 => "knock", 12 => "emote_laugh", 9 => "grandma", _ => "squeak" };
@@ -344,7 +460,7 @@ namespace Sahara
         /// Pours what you carry towards a point.
         public void Pour(Vector3 to, float amount)
         {
-            pourUntil = Time.time + 0.15f;
+            pourUntil = Time.time + 0.15f; pourInto = null;
             Stream(Ride ? Ride.transform.position + Vector3.up * 1.5f : Nozzle, to, amount, Ride ? 0.5f : 0.12f);
         }
 
@@ -352,9 +468,9 @@ namespace Sahara
         {
             var ray = new Ray(cam.transform.position, cam.transform.forward);
             game.Sand.Raycast(ray, 40, out var hit);
-            float reach = 2.2f + Tool.Radius;
+            float reach = Tool.Reach > 0 ? Tool.Reach : 2.2f + Tool.Radius;
             var flat = hit - transform.position; flat.y = 0;
-            if (flat.magnitude < 0.9f) flat = Quaternion.Euler(0, yaw, 0) * Vector3.forward * 0.9f;
+            if (flat.magnitude < Tool.Near) flat = Quaternion.Euler(0, yaw, 0) * Vector3.forward * Tool.Near;
             flat = Vector3.ClampMagnitude(flat, reach);
             var p = transform.position + flat;
             aim = new Vector3(p.x, game.Sand.Height(p.x, p.z), p.z);
@@ -364,10 +480,13 @@ namespace Sahara
 
         void Driving(Vector2 move, bool boost, bool up, bool down, bool work)
         {
-            if (work && Load >= Capacity - 0.01f && Time.time > nextFullHint)
+            Wants = work;
+            bool digs = Ride.Info.Rate > 0;
+            if (work && digs && AtBelt && Load < Capacity - 0.01f) { work = false; NoDigging(); }
+            if (work && digs && Load >= Capacity - 0.01f && Time.time > nextFullHint)
             {
                 nextFullHint = Time.time + 2.5f;
-                game.Hud.Toast("TANK FULL! Park it on the yellow pad by the conveyor.");
+                game.Hud.Toast(game.Base.TruckReady ? $"TANK FULL! Off to {Machine.All[Machine.Truck].Name} or to the conveyor." : "TANK FULL! Park it on the yellow pad by the conveyor.");
                 game.Sfx.Play("full", 0.6f);
             }
             float got = Ride.Drive(move, boost, up, down, work, yaw);
@@ -378,6 +497,25 @@ namespace Sahara
             if (!Ride.Flies && !TestMode && Time.time - lastLook > 0.9f && Ride.Speed > 1.5f) yaw = Mathf.LerpAngle(yaw, Ride.Heading, 2.2f * Time.deltaTime);
             planar = Vector3.zero; working = got > 0;
             game.Sfx.Engine(Ride.Index, Ride.Speed / Ride.Info.Speed, got > 0, boost && Ride.Index == 0 && Ride.Speed > 4);
+        }
+
+        /// The driver holds the button for digging.
+        public bool Wants { get; private set; }
+        Machine pourInto;
+
+        /// Everything you carry goes into the truck, as far as there is room.
+        public void Fill(Machine truck)
+        {
+            float amount = Mathf.Min(Load, truck.Capacity - truck.Load);
+            if (amount < 0.5f)
+            {
+                if (Time.time > nextFullHint) { nextFullHint = Time.time + 4; game.Hud.Toast($"{truck.Info.Name.ToUpperInvariant()} IS FULL! Somebody has to drive to the conveyor."); game.Sfx.Play("full", 0.6f); }
+                return;
+            }
+            SetLoad(Load - amount);
+            game.Net.Fill(truck, amount);
+            pourInto = truck; pourUntil = Time.time + 0.9f; Bump(-2); game.Sfx.Play("pour", 0.8f, 0.9f);
+            game.Hud.Toast($"{amount:N0} L loaded.  {truck.Info.Name}: {Mathf.Min(1, truck.Load / truck.Capacity) * 100:0} % full");
         }
 
         public void Board(Machine m)
@@ -423,7 +561,7 @@ namespace Sahara
 
         void Film()
         {
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Options.View + (Ride && !behind ? Mathf.Min(10, Ride.Speed * 0.6f) : 0), Time.deltaTime * 5);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Options.View + (Ride && !behind ? Mathf.Min(10, Ride.Speed * 0.6f) : Ride ? 0 : Hopping ? 9 : 10 * charge), Time.deltaTime * 5);
             if (Ride)
             {
                 Ride.PlaceDriver(transform, body.transform);
@@ -506,7 +644,7 @@ namespace Sahara
             return got;
         }
 
-        public float LitrePrice => 0.1f * game.Upgrades.SandPrice * (1 + game.Base.Museum.Count * Museum.Fame);
+        public float LitrePrice => 0.1f * game.Upgrades.SandPrice ;
 
         public void Earn(float litres)
         {
@@ -514,6 +652,19 @@ namespace Sahara
             int whole = Mathf.FloorToInt(moneyFraction + 0.001f);
             moneyFraction -= whole;
             AddMoney(whole);
+        }
+
+        /// What robots and helpers bring in, in dollars per second. Shown above the money, so nobody wonders where it comes from.
+        public double TeamRate;
+        double teamSum; float teamSince;
+        public void EarnTeam(float litres) { Earn(litres); teamSum += litres * LitrePrice; }
+        void CountTeam()
+        {
+            float gone = Time.time - teamSince;
+            if (gone < 1 || game.Net.Guest) return;
+            // Some bring a little all the time, others a lot now and then: the average of about half a minute
+            TeamRate += (teamSum / gone - TeamRate) * (1 - System.Math.Exp(-gone / 30));
+            teamSum = 0; teamSince = Time.time;
         }
 
         public const long MostMoney = 9000000000000000L;
@@ -537,6 +688,7 @@ namespace Sahara
             if (Ride) return true;
             Hold(Tier);
             Bump(-5); body.Cheer(1.5f);
+            if (Tool.Hint != null) game.Hud.Toast(Tool.Hint);
             return true;
         }
 

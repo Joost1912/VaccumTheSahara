@@ -13,7 +13,7 @@ namespace Sahara
         Vector3 lastSand;
         bool sandLeft;
         float nextSearch;
-        Text money, tool, load, prompt, toast, baseDistance, baseIcon;
+        Text crew, money, tool, load, prompt, toast, baseDistance, baseIcon;
         RectTransform fill, baseMarker, toastBox, promptBox, moneyBox;
         Image fillImage;
         readonly RectTransform[] ticks = new RectTransform[36];
@@ -38,11 +38,13 @@ namespace Sahara
             // Bottom right: money
             moneyBox = Panel(root, new(1, 0), new(-40, 40), new(300, 96), Palette.Yellow);
             money = Text(moneyBox, "$0", 52, Palette.Navy, TextAnchor.MiddleCenter, new(10, 8), new(280, 80));
+            crew = Text(root, "", 21, Palette.Cream, TextAnchor.MiddleRight, Vector2.zero, new(460, 28));
+            Anchor(crew.rectTransform, new(1, 0), new(-46, 142)); Shadow(crew);
             // Prompts
             promptBox = Panel(root, new(0.5f, 0), new(0, 192), new(860, 66), Palette.Cream);
             prompt = Text(promptBox, "", 30, Palette.Navy, TextAnchor.MiddleCenter, new(10, 4), new(840, 58));
-            toastBox = Panel(root, new(0.5f, 1), new(0, -170), new(1060, 78), Palette.Red);
-            toast = Text(toastBox, "", 31, Palette.Cream, TextAnchor.MiddleCenter, new(14, 4), new(1032, 70));
+            toastBox = Panel(root, new(0.5f, 1), new(0, -214), new(560, 44), Palette.Red);
+            toast = Text(toastBox, "", 20, Palette.Cream, TextAnchor.MiddleCenter, new(14, 6), new(532, 34));
             // Crosshair
             Anchor(Box(root, Vector2.zero, new(10, 10), Palette.Cream), new(0.5f, 0.5f), Vector2.zero);
 
@@ -87,6 +89,9 @@ namespace Sahara
         public void Toast(string message)
         {
             toast.text = message;
+            // Small, and only as wide as it has to be
+            float w = Mathf.Clamp(toast.preferredWidth + 44, 180, 860);
+            toastBox.sizeDelta = new(w, 44); ((RectTransform)toastBox.GetChild(0)).sizeDelta = new(w - 10, 30); toast.rectTransform.sizeDelta = new(w - 28, 34);
             toastUntil = Time.time + 3.6f;
         }
 
@@ -102,12 +107,13 @@ namespace Sahara
             fill.gameObject.SetActive(p.Fullness > 0.03f);
             fillImage.color = p.Fullness > 0.98f && Time.time % 0.4f < 0.2f ? Palette.Red : Palette.Yellow;
 
-            if (p.Money > lastMoney) pop = 1;
+            if (p.Money - lastMoney > p.TeamRate * 0.5) pop = 1;      // what trickles in from the crew does not make it jump
             lastMoney = p.Money;
             pop = Mathf.MoveTowards(pop, 0, Time.deltaTime * 5);
             shownMoney += (p.Money - shownMoney) * Mathf.Clamp01(12 * Time.deltaTime);
             if (System.Math.Abs(shownMoney - p.Money) < 0.6) shownMoney = p.Money;
             money.text = shownMoney < 1e10 ? "$" + System.Math.Round(shownMoney).ToString("N0") : Upgrades.Short(shownMoney);
+            crew.text = p.TeamRate >= 1 ? $"robots and helpers:  +{Upgrades.Short(System.Math.Round(p.TeamRate))} per second" : "";
             moneyBox.localScale = Vector3.one * (1 + pop * 0.12f);
 
             promptBox.gameObject.SetActive(!string.IsNullOrEmpty(Prompt));
@@ -156,9 +162,8 @@ namespace Sahara
                 Place(rest.rectTransform, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, yaw, -136, true);
             }
 
-            // Only the mole can smell what is buried.
-            var smell = Vector3.zero;
-            bool nose = p.Ride && p.Ride.Index == 2 && game.Finds.Nearest(p.transform.position, out smell);
+            // Something for the museum is close.
+            bool nose = game.Finds.Nearest(p.transform.position, out var smell) && new Vector2(smell.x - p.transform.position.x, smell.z - p.transform.position.z).magnitude < 45;
             loot.gameObject.SetActive(nose);
             if (nose)
             {
