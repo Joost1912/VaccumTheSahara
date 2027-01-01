@@ -114,7 +114,7 @@ namespace Sahara
             bool seen = (p.T.position - game.Player.transform.position).sqrMagnitude < 4900;
             if (p.Cactus)
             {
-                long tip = (long)game.Worth(6); game.Player.AddMoney(tip);
+                long tip = (long)game.Worth(6); game.Reward(tip);
                 if (!seen) { p.Cactus = false; return; }
                 Kit.Model(p.T, "Fun/CactusFace", Vector3.zero);
                 p.Shoes = new[] { Kit.Model(p.T, "Fun/CactusShoe", new(-0.17f, -0.3f, 0)), Kit.Model(p.T, "Fun/CactusShoe", new(0.17f, -0.3f, 0)) };
@@ -128,7 +128,7 @@ namespace Sahara
 
         void Shatter(Prop p)
         {
-            long pay = (long)game.Worth(4 + 7 * p.Reach); game.Player.AddMoney(pay);
+            long pay = (long)game.Worth(4 + 7 * p.Reach); game.Reward(pay);
             if ((p.T.position - game.Player.transform.position).sqrMagnitude > 14400) return;
             game.Player.Burst(p.T.position + Vector3.up * p.Reach * 0.5f, 10 + (int)(p.Reach * 5), Mathf.Max(0.5f, p.Reach * 0.9f), 3 + p.Reach);
             game.Player.Cloud(p.T.position + Vector3.up * p.Reach * 0.5f, 8, p.Reach * 1.4f, 3);

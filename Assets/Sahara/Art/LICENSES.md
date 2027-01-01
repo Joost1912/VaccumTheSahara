@@ -28,3 +28,6 @@ font Paytone One, SIL Open Font License 1.1 (`Resources/Fonts/PaytoneOne-OFL.txt
 
 ## Sounds and music
 Everything in `Resources/Sounds/` was synthesised for this game with `Fun/Source~/sounds.py` (Python + numpy, no samples).
+
+## Steamworks.NET
+Package `com.rlabrecque.steamworks.net` by Riley Labrecque, MIT licence (https://github.com/rlabrecque/Steamworks.NET). It contains Valve's `steam_api` libraries, which belong to the Steamworks SDK.

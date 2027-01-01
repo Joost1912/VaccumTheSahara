@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Sahara
 {
     /// The diggable desert: a grid of sand depths lying on the painted ground (see Terrain).
-    /// Every change goes through Dig(), so multiplayer only has to replicate that one call.
+    /// Every change goes through Dig(), so multiplayer replicates that call, and now and then a whole block to correct small differences.
     public class SandField : MonoBehaviour
     {
         public const float Cell = 0.25f;
@@ -208,10 +208,12 @@ namespace Sahara
             Parallel.For(0, NZ + 1, z =>
             {
                 for (int i = z * Row; i < (z + 1) * Row; i++)
-                    raw[i] = sand[i] <= Empty ? short.MaxValue : (short)Mathf.Clamp(Mathf.RoundToInt((natural[i] - sand[i]) * 1000), -32000, 32000);
+                    raw[i] = Packed(i);
             });
             return raw;
         }
+
+        short Packed(int i) => sand[i] <= Empty ? short.MaxValue : (short)Mathf.Clamp(Mathf.RoundToInt((natural[i] - sand[i]) * 1000), -32000, 32000);
 
         public static byte[] Pack(short[] raw)
         {
@@ -260,6 +262,69 @@ namespace Sahara
         /// Removes up to `litres` of sand around a point and returns how much really came out.
         public float Dig(Vector3 centre, float radius, float litres)
         {
+            float got = Take(centre, radius, litres, Track);
+            if (got > 0) Dug?.Invoke(centre, radius, litres);
+            return got;
+        }
+
+        /// The same hole, dug by somebody on another computer.
+        public void Replay(Vector3 centre, float radius, float litres) => Take(centre, radius, litres, TrackAll);
+
+        // ---------- multiplayer ----------
+
+        /// Called after every hole that was dug on this computer.
+        public Action<Vector3, float, float> Dug;
+        /// Track: remember where this computer has dug. TrackAll: the others' holes, too (the host).
+        public bool Track, TrackAll;
+        /// Blocks of 8 x 8 m and when they were last dug.
+        public readonly Dictionary<int, float> Touched = new();
+        const int NetCells = 32, NetX = NX / NetCells, NetZ = NZ / NetCells;
+
+        void Touch(int x0, int z0, int x1, int z1)
+        {
+            for (int z = z0 / NetCells; z <= Mathf.Min(NetZ - 1, z1 / NetCells); z++)
+                for (int x = x0 / NetCells; x <= Mathf.Min(NetX - 1, x1 / NetCells); x++) Touched[z * NetX + x] = Time.unscaledTime;
+        }
+
+        /// The last block of a row also has the points on the far edge.
+        static void BlockRange(int block, out int x0, out int z0, out int x1, out int z1)
+        {
+            int bx = block % NetX, bz = block / NetX;
+            x0 = bx * NetCells; z0 = bz * NetCells; x1 = bx == NetX - 1 ? NX : x0 + NetCells - 1; z1 = bz == NetZ - 1 ? NZ : z0 + NetCells - 1;
+        }
+
+        public void WriteBlock(int block, BinaryWriter w)
+        {
+            BlockRange(block, out int x0, out int z0, out int x1, out int z1);
+            for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) w.Write(Packed(Id(x, z)));
+        }
+
+        /// Takes over the host's sand. Where this computer has dug within the last second the host does not know everything yet and will write again.
+        public void ReadBlock(int block, BinaryReader r)
+        {
+            if (block >= NetX * NetZ) throw new InvalidDataException("No such block");
+            bool mine = Touched.TryGetValue(block, out float when) && Time.unscaledTime - when < 1;
+            if (!mine) Touched.Remove(block);
+            BlockRange(block, out int x0, out int z0, out int x1, out int z1);
+            bool changed = false;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    short d = r.ReadInt16(); int i = Id(x, z);
+                    if (mine || Locked(x, z) || d == Packed(i)) continue;
+                    changed = true;
+                    float rest = d == short.MaxValue ? Empty : natural[i] - d / 1000f;
+                    if (rest < 0.001f) { Uncover(x, z); continue; }
+                    if (sand[i] <= Empty) { int p = PixelOf(x, z); if (left[p]++ == 0) { CleanPixels--; blocks[BlockOf(p)]++; } }
+                    sand[i] = rest;
+                }
+            if (changed) MarkDirty(x0, z0, x1, z1);
+        }
+
+        public void SetRemoved(double litres) => RemovedLitres = litres;
+
+        float Take(Vector3 centre, float radius, float litres, bool track)
+        {
             if (litres <= 0) return 0;
             int x0 = GridX(centre.x - radius), x1 = GridX(centre.x + radius + Cell), z0 = GridZ(centre.z - radius), z1 = GridZ(centre.z + radius + Cell);
             float want = litres / 1000f / (Cell * Cell);        // in metres of depth, summed over the points
@@ -294,6 +359,7 @@ namespace Sahara
             }
             if (got <= 0) return 0;
             MarkDirty(sx0, sz0, sx1, sz1);
+            if (track) Touch(sx0, sz0, sx1, sz1);
 
             float result = got * Cell * Cell * 1000f;
             RemovedLitres += result;

@@ -26,8 +26,19 @@ namespace Sahara
         public bool Casino;                     // somebody has found the secret door
         public long Owed;                       // the wheel was still turning when the game was saved
         public bool Done;                       // the finale has been seen
+        public List<Guest> Guests = new();      // what friends left here the last time they helped
         [NonSerialized] public short[] Sand;    // only right after Worlds.Load
         [NonSerialized] public bool Saved;      // exists as a file
+    }
+
+    /// A friend who has played in this world: the tools and pockets are theirs, the money belongs to everybody.
+    [Serializable]
+    public class Guest
+    {
+        public string Key, Name;
+        public int Tier;
+        public float Load;
+        public List<int> Tools = new(), Pockets = new();
     }
 
     /// The save files: one per world, plus the previous version as a safety net.
@@ -114,6 +125,18 @@ namespace Sahara
         public static float Volume { get => Get("volume", 0.8f); set { Set("volume", Mathf.Clamp01(value)); AudioListener.volume = Volume; } }
         public static float Music { get => Get("music", 0.6f); set => Set("music", Mathf.Clamp01(value)); }
         public static bool Behind { get => Get("behind", 0) > 0.5f; set => Set("behind", value ? 1 : 0); }
+        /// The name friends see. Empty: the name of the character.
+        public static string Nick { get => PlayerPrefs.GetString("sahara.nick", ""); set { PlayerPrefs.SetString("sahara.nick", value); PlayerPrefs.Save(); } }
+        /// A random number by which a host recognises this player again.
+        public static string Key
+        {
+            get
+            {
+                string k = PlayerPrefs.GetString("sahara.key", "");
+                if (k == "") { PlayerPrefs.SetString("sahara.key", k = Guid.NewGuid().ToString("N")); PlayerPrefs.Save(); }
+                return k;
+            }
+        }
         public static int Mascot
         {
             get => Mascots.Find(PlayerPrefs.GetString("sahara.mascot", "blinky"));

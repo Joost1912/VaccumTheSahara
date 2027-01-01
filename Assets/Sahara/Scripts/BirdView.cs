@@ -86,7 +86,7 @@ namespace Sahara
         void Show(bool on)
         {
             if (on) { foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); return; }
-            foreach (var root in new Component[] { game.Robots, game.Helpers, game.Finds, game.Player })
+            foreach (var root in new Component[] { game.Robots, game.Helpers, game.Finds, game.Player, game.Net })
                 foreach (var r in root.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; hidden.Add(r); }
         }
 

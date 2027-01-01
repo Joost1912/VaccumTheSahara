@@ -6,7 +6,7 @@ namespace Sahara
     /// Bob and his cousins: robot vacuums that wander over the dunes and earn money on their own.
     public class Robots : MonoBehaviour
     {
-        class Bob { public Transform T; public Vector3 Goal; public float Yaw, Rethink; }
+        class Bob { public Transform T; public Vector3 Goal; public float Yaw, Rethink; public Quaternion Turn = Quaternion.identity; }
         readonly List<Bob> bobs = new();
         public const float Plain = 400, Nuclear = 3200;     // litres per second
         SaharaGame game;
@@ -19,8 +19,28 @@ namespace Sahara
         {
             var u = game.Upgrades;
             if (bobs.Count < u.Robots || nuclear != u.NuclearRobots) Rebuild(u);
-            foreach (var b in bobs) Work(b);
+            foreach (var b in bobs) if (game.Net.Guest) Follow(b); else Work(b);
             if (bobs.Count > 0 && game.Playing) game.Sfx.LoopAt("motor_small", bobs[0].T.position, 0.12f, 1.3f, 16);
+        }
+
+        /// The host's robots, seen from a guest.
+        void Follow(Bob b)
+        {
+            if (b.Goal == Vector3.zero) return;
+            float k = 1 - Mathf.Exp(-9 * Time.deltaTime);
+            b.T.SetPositionAndRotation(Vector3.Lerp(b.T.position, b.Goal, k), Quaternion.Slerp(b.T.rotation, b.Turn, k));
+        }
+
+        public void Write(Packet p)
+        {
+            p.Write((byte)bobs.Count);
+            foreach (var b in bobs) { p.Write(b.T.position); p.Write(b.T.eulerAngles); }
+        }
+
+        public void Read(System.IO.BinaryReader r)
+        {
+            int n = r.ReadByte();
+            for (int i = 0; i < n; i++) { var at = r.Vector(); var turn = Quaternion.Euler(r.Vector()); if (i < bobs.Count) { bobs[i].Goal = at; bobs[i].Turn = turn; } }
         }
 
         void Rebuild(Upgrades u)

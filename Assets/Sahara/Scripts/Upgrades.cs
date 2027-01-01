@@ -160,15 +160,23 @@ namespace Sahara
             return false;
         }
 
-        public bool Buy(Item i)
+        /// buyer: the number of the player, for the shared game.
+        public bool Buy(Item i, int buyer = 0)
         {
             var p = game.Player;
             if (Owned(i) || Locked(i) != null || p.Money < i.Price) return false;
             p.AddMoney(-i.Price);
             if (i.Category.Personal) { p.Receive(i.Index); return true; }
-            if (i.Prices != null) { Train(i); return true; }
-            Apply(i, false);
+            Deliver(i, buyer == game.Net.Me);
+            game.Net.Bought(i, buyer);
             return true;
+        }
+
+        /// A purchase for the whole team, paid by whoever. mine: only the buyer watches the garage open.
+        public void Deliver(Item i, bool mine)
+        {
+            if (Owned(i)) return;
+            if (i.Prices != null) Train(i); else Apply(i, false, mine);
         }
 
         void Train(Item i)
@@ -177,13 +185,13 @@ namespace Sahara
             if (i.Level >= i.Prices.Length) team.Add(i); else { i.Price = i.Prices[i.Level]; i.Need = i.Needs[i.Level]; }
         }
 
-        void Apply(Item i, bool restored)
+        void Apply(Item i, bool restored, bool mine = true)
         {
             team.Add(i);
             int n = i.Index;
             switch (i.Category.Shelf)
             {
-                case Shelf.Machines: game.Base.OpenGarage(n, restored); break;
+                case Shelf.Machines: game.Base.OpenGarage(n, restored, mine); break;
                 case Shelf.Tuning: if (n == 0) DriveSpeed = FastDrive; else if (n == 1) TankSize = BigTank; else Suction = MoreSuction; break;
                 case Shelf.Sales: SandPrice = Prices[n + 1]; break;
                 case Shelf.Bags: BagSize = Bags[n + 1]; break;

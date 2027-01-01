@@ -42,6 +42,7 @@ namespace Sahara
         int knocks, landed, ticks;
         float lastKnock, wheelAngle, clock, cheer;
         long stake; Field staked;
+        string player;                  // a friend has made this bet, we only watch
         readonly List<int> history = new();
 
         // the panel
@@ -111,7 +112,7 @@ namespace Sahara
                 game.Sfx.Play("knock", 0.9f, 1 + knocks * 0.04f, 0.01f);
                 if (knocks == 2) game.Hud.Toast("(Inside, somebody quickly turns down the music.)");
                 if (knocks < 3) return true;
-                game.World.Casino = true;
+                game.World.Casino = true; game.Net.Knock();
                 game.Hud.Toast("\"Psst! Quick, come in. And not a word to the boss.\"");
                 Swing(true);
                 return true;
@@ -166,7 +167,8 @@ namespace Sahara
             Bet = Clamp(Bet);
             if (Spinning || Bet <= 0) { game.Sfx.Ui("deny", 0.6f); Say("You need money to lose money."); return false; }
             landed = forced >= 0 ? Array.IndexOf(Order, forced) : UnityEngine.Random.Range(0, Order.Length);
-            stake = Bet; staked = Choice;
+            stake = Bet; staked = Choice; player = null;
+            game.Net.Spin(landed, staked, stake);
             game.Player.AddMoney(-stake);
             // If somebody closes the game now, the result still counts.
             game.World.Owed = ColorOf(Order[landed]) == staked ? stake * Pays(staked) : 0;
@@ -174,6 +176,15 @@ namespace Sahara
             Stack(stake, staked);
             Say("No more bets...");
             return true;
+        }
+
+        /// The same spin on a friend's computer.
+        public void Watch(string who, int pocket, Field f, long amount)
+        {
+            if (Spinning) return;
+            player = who; landed = pocket; stake = amount; staked = f;
+            Spinning = true; clock = 0; ticks = 0;
+            Stack(stake, staked); Say($"{who} bets {Upgrades.Short(stake)} on {f.ToString().ToUpperInvariant()}...");
         }
 
         /// Where the ball is t seconds after the start, seen from the turning wheel.
@@ -210,8 +221,16 @@ namespace Sahara
             int number = Order[landed]; var color = ColorOf(number);
             history.Insert(0, number); if (history.Count > past.Count) history.RemoveAt(past.Count);
             long win = color == staked ? stake * Pays(staked) : 0;
-            game.World.Owed = 0;
             string name = new[] { "RED", "BLACK", "GREEN" }[(int)color];
+            if (player != null)
+            {
+                if (win > 0) cheer = Time.time + 3;
+                game.Sfx.At(win == 0 ? "lose" : staked == Field.Green ? "jackpot" : "win", table.position, 1, 1, 30);
+                Say(win > 0 ? $"{number} {name}!  {player} wins {Upgrades.Short(win)}!" : $"{number} {name}.  {player} has lost it all.");
+                Stack(win, staked); Bet = Clamp(Bet);
+                return;
+            }
+            game.World.Owed = 0;
             if (win > 0)
             {
                 game.Player.AddMoney(win); cheer = Time.time + 3;
@@ -370,6 +389,7 @@ namespace Sahara
                 glow.color = Color.HSVToRGB(t * 0.13f % 1, 0.55f, 1);
                 Turn();
             }
+            else if (Spinning && (clock += Time.deltaTime) >= Settle) Finish();       // a friend's bet, far away from here
             if (Playing) Panel();
         }
     }

@@ -250,14 +250,18 @@ namespace Sahara
             display.localRotation = Quaternion.Euler(0, Time.time * 45, 0);
         }
 
+        /// A friend is pouring sand onto the belt.
+        public void Feed() => belt = Mathf.Max(belt, 0.5f);
+
         public double Sold { get => sold; set => sold = value; }
 
-        public void OpenGarage(int i, bool atOnce = false)
+        public void OpenGarage(int i, bool atOnce = false, bool look = true)
         {
             open[i] = true;
             if (!atOnce) game.Sfx.Play("bigbuy", 0.8f);
             foreach (var c in doors[i].GetComponents<Collider>()) c.enabled = false;
             if (atOnce) { doors[i].gameObject.SetActive(false); return; }
+            if (!look) return;
             var bay = GaragePos + new Vector3(-6 + i * 4, 0, -3);
             game.Player.Look(bay + new Vector3(3.2f, 3.0f, -8.5f), bay + new Vector3(0, 1.3f, 0), 3.4f);
         }
@@ -303,7 +307,7 @@ namespace Sahara
                 if (p.Load > 0)
                 {
                     // Any load is gone in about two seconds.
-                    sold += p.Unload(Mathf.Max(p.Capacity * 0.5f * Time.deltaTime, 0.5f));
+                    float gone = p.Unload(Mathf.Max(p.Capacity * 0.5f * Time.deltaTime, 0.5f)); sold += gone; game.Net.Sold(gone);
                     p.Pour(HopperPos + Vector3.up * 0.9f, (p.Ride ? 300 : 120) * Time.deltaTime);
                     if (Time.time > nextPour) { nextPour = Time.time + 0.16f; game.Sfx.Play("pour", 0.6f, p.Ride ? 0.8f : 1); }
                     if (Time.time > nextCash) { nextCash = Time.time + 0.55f; game.Sfx.Play("cash", 0.55f); }
@@ -332,16 +336,18 @@ namespace Sahara
                     var m = machines[i];
                     if (open[i] && m.Near(pos))
                     {
+                        if (m.Driver >= 0) { prompt = $"{m.Info.Name} is taken."; break; }
                         prompt = $"{Keys.Tag(Act.Use)}  Get into {m.Info.Name}";
                         if (use) { p.Board(m); prompt = null; }
                         break;
                     }
                     if (Mathf.Abs(pos.x - (GaragePos.x - 6 + i * 4)) > 1.9f || pos.z < 2.5f || pos.z > 13) continue;
                     if (!open[i]) prompt = $"GARAGE {i + 1} IS LOCKED.  Buy it at UPGRADES for {Upgrades.Short(m.Info.Price)}";
+                    else if (m.Driver >= 0) prompt = $"Somebody is out with {m.Info.Name}.";
                     else if (m.AwayFromHome)
                     {
                         prompt = $"{Keys.Tag(Act.Use)}  Whistle for {m.Info.Name}";
-                        if (use) { m.SendHome(); p.Teleport(new Vector3(pos.x, Top + 0.05f, 2.8f), 0, 10); game.Sfx.Play("whistle", 0.8f); }
+                        if (use) { m.SendHome(); game.Net.SendHome(i, false); p.Teleport(new Vector3(pos.x, Top + 0.05f, 2.8f), 0, 10); game.Sfx.Play("whistle", 0.8f); }
                     }
                 }
             game.Hud.Prompt = prompt;

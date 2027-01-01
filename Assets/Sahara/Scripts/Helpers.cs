@@ -83,6 +83,7 @@ namespace Sahara
                 var w = crew[i] ??= Hire(i);
                 float size = 1 + 0.12f * (Level(i) - 1);        // training makes them grow
                 w.T.localScale = Vector3.one * Mathf.MoveTowards(w.T.localScale.x, size * Sizes[i], Time.deltaTime);
+                if (game.Net.Guest) { Puppet(w, i); continue; }
                 if (Resting(w, i)) continue;
                 switch (i)
                 {
@@ -95,6 +96,96 @@ namespace Sahara
             }
             if (!box && (Level(Coon) > 0 || stash.Count > 0)) PutBox();
             Fly();
+        }
+
+        // ---------- multiplayer: the host thinks for them, guests only see them ----------
+
+        struct Seen4 { public bool Known, Nap; public Vector3 At; public float Yaw, Speed, Look, Swing, Load; public int Prize; }
+        readonly Seen4[] told = new Seen4[4];
+        public bool Anybody { get { foreach (var w in crew) if (w != null) return true; return false; } }
+
+        public void Write(Packet p)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var w = crew[i];
+                p.Write(w != null);
+                if (w == null) continue;
+                p.Write(w.T.position); p.Write(w.Yaw); p.Write(w.Speed); p.Write(w.Look); p.Write(w.Swing); p.Write(w.Load); p.Write((bool)w.Camp); p.Write((sbyte)(i == Coon ? prizeKind : -1));
+            }
+        }
+
+        public void Read(System.IO.BinaryReader r)
+        {
+            for (int i = 0; i < 4; i++)
+                if (r.ReadBoolean()) told[i] = new() { At = r.Vector(), Yaw = r.Number(), Speed = r.Number(), Look = r.Number(), Swing = r.Number(), Load = r.Number(), Nap = r.ReadBoolean(), Prize = r.ReadSByte(), Known = true };
+        }
+
+        void Puppet(Walker w, int i)
+        {
+            var s = told[i];
+            if (!s.Known) return;
+            var p = w.T.position; var to = new Vector3(s.At.x, p.y, s.At.z);
+            w.T.position = Flat(to - p) > 30 ? to : Vector3.Lerp(p, to, 1 - Mathf.Exp(-8 * Time.deltaTime));
+            w.Yaw = s.Yaw;
+            if (s.Nap || w.Camp)
+            {
+                if (s.Nap && !w.Camp) { w.ShiftEnds = 0; w.State = 0; }
+                if (w.Camp) w.NapEnds = s.Nap ? Time.time + 5 : 0;
+                if (Resting(w, i)) return;
+            }
+            w.Speed = s.Speed; w.Step += s.Speed * Time.deltaTime; w.Look = s.Look;
+            if (Mathf.Abs(s.Swing) > 1) { w.Swing = s.Swing; told[i].Swing = 0; }
+            if (i == Granny) { w.F.Arm.localPosition = new Vector3(0, 0.90f, Mathf.Sin(Time.time * 7) * 0.09f); w.F.Arm.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.time * 3.3f) * 7, 0); }
+            if (i == Camel) ShowLoad(w, s.Load, Haul[Level(Camel)]);
+            if (i == Coon && s.Prize != prizeKind)
+            {
+                if (prize) Destroy(prize.gameObject);
+                prizeKind = s.Prize >= 0 && s.Prize < FindInfo.All.Length ? s.Prize : -1;
+                prize = prizeKind < 0 ? null : Kit.Model(w.F.Body, "Fun/Find" + prizeKind, new(0, 1.42f, 0));
+            }
+            Move(w, i);
+        }
+
+        static void ShowLoad(Walker w, float load, float room)
+        {
+            w.F.Load.localScale = Vector3.one; w.F.Load.gameObject.SetActive(load > room * 0.05f);
+            w.F.Load.localPosition = Vector3.down * 0.22f * (1 - Mathf.Clamp01(load / room));
+        }
+
+        /// Something flies through the air on the host's computer.
+        public void Toss(Vector3 from, Vector3 to, int kind, int level)
+        {
+            if (kind >= FindInfo.All.Length || level >= Crater.Length) return;
+            thrown.Add(new Thrown { From = from, To = to, Kind = kind < 0 ? -1 : kind, Level = level, T = Kit.Model(transform, kind < 0 ? "Fun/Dynamite" : "Fun/Find" + kind, from, default, kind < 0 ? 2 + level : 1.2f) });
+            if (kind < 0) { game.Sfx.At("boomer", from, 0.8f, 1, 50); game.Sfx.At("fuse", from, 0.5f, 1, 60); }
+        }
+
+        /// What lies in the raccoon's box right now.
+        public List<int> InBox
+        {
+            get => stash;
+            set { stash.Clear(); foreach (int k in value) if (k >= 0 && k < FindInfo.All.Length) stash.Add(k); Fill(); }
+        }
+
+        /// The host gives away what is really still there.
+        public List<int> HandOut(List<int> wanted) { var got = new List<int>(); foreach (int k in wanted) if (stash.Remove(k)) got.Add(k); Fill(); return got; }
+        public void PutBack(List<int> kinds) { foreach (int k in kinds) if (k >= 0 && k < FindInfo.All.Length) stash.Add(k); Fill(); }
+
+        /// A guest gets finds out of the box. Returns what did not fit after all.
+        public List<int> Receive(List<int> kinds)
+        {
+            var back = new List<int>(); int last = -1, n = 0;
+            foreach (int k in kinds) if (k >= 0 && k < FindInfo.All.Length) { if (game.Player.Pocket(k)) { last = k; n++; } else back.Add(k); }
+            Taken(n, last);
+            return back;
+        }
+
+        void Taken(int n, int last)
+        {
+            if (n == 0) { game.Hud.Toast("Your pockets are full. The museum would like to see that!"); game.Sfx.Ui("deny"); }
+            else if (n == 1) game.Finds.Announce(last);
+            else { game.Hud.Toast($"{n} finds from Rocco! Off to the museum."); game.Sfx.Play("pickup", 0.8f, 1.1f); }
         }
 
         Walker Hire(int i)
@@ -293,6 +384,7 @@ namespace Sahara
                     if (!Walk(w, w.Goal, Hurry(w, w.Goal, 5), 0.9f)) break;
                     Face(w, Box); w.Hop = 1; w.State = 0;
                     thrown.Add(new Thrown { From = prize.position, To = Box + Vector3.up * 0.7f, Kind = prizeKind, T = Kit.Model(transform, "Fun/Find" + prizeKind, prize.position, default, 1.2f) });
+                    game.Net.Throw(prize.position, Box + Vector3.up * 0.7f, prizeKind, 0);
                     Destroy(prize.gameObject); prize = null; prizeKind = -1;
                     break;
             }
@@ -319,12 +411,18 @@ namespace Sahara
             if (!box || Flat(p.transform.position - Box) > 2.1f) return null;
             if (stash.Count == 0) return "ROCCO'S LOOT: Still empty. He is digging as fast as he can.";
             if (!use) return $"{Keys.Tag(Act.Use)}  Take {(stash.Count == 1 ? "the find" : $"{stash.Count} finds")} out of Rocco's box";
+            if (game.Net.Guest)
+            {
+                // Only what fits: kinds that are already in the pockets, and new ones while there are slots
+                var want = new List<int>(); int free = PlayerController.Slots - 1 - p.Pockets.Count;
+                foreach (int k in stash) if (p.Carries(k) || want.Contains(k) || free-- > 0) want.Add(k);
+                if (want.Count == 0) Taken(0, -1); else game.Net.AskBox(want);
+                return null;
+            }
             int last = -1, n = 0;
             while (stash.Count > 0 && p.Pocket(stash[0])) { last = stash[0]; stash.RemoveAt(0); n++; }
-            Fill();
-            if (n == 0) { game.Hud.Toast("Your pockets are full. The museum would like to see that!"); game.Sfx.Ui("deny"); }
-            else if (n == 1) game.Finds.Announce(last);
-            else { game.Hud.Toast($"{n} finds from Rocco! Off to the museum."); game.Sfx.Play("pickup", 0.8f, 1.1f); }
+            Fill(); game.Net.SendStash();
+            Taken(n, last);
             return null;
         }
 
@@ -332,8 +430,7 @@ namespace Sahara
         void Carry(Walker w)
         {
             int l = Level(Camel); float room = Haul[l];
-            w.F.Load.localScale = Vector3.one; w.F.Load.gameObject.SetActive(w.Load > room * 0.05f);
-            w.F.Load.localPosition = Vector3.down * 0.22f * (1 - Mathf.Clamp01(w.Load / room));
+            ShowLoad(w, w.Load, room);
             w.Look = 0;
             switch (w.State)
             {
@@ -405,6 +502,7 @@ namespace Sahara
             if (Time.time < w.Until || w.State == 3) { if (w.State == 3 && Time.time > w.Until) { w.State = 0; w.Goal = w.T.position; } return; }
             var hand = w.T.position + Vector3.up * 2; var to = w.Goal; to.y = game.Sand.Height(to.x, to.z);
             thrown.Add(new Thrown { From = hand, To = to, Level = l, T = Kit.Model(transform, "Fun/Dynamite", hand, default, 2 + l) });
+            game.Net.Throw(hand, to, -1, l);
             game.Sfx.At("boomer", w.T.position, 0.8f, 1, 50); game.Sfx.At("fuse", w.T.position, 0.5f, 1, 60);
             w.Hop = 1; w.State = 3; w.Until = Time.time + 2.6f; w.Next = Time.time + Fuse[l];
         }
@@ -421,7 +519,8 @@ namespace Sahara
                 if (k < 1) continue;
                 Destroy(s.T.gameObject); thrown.RemoveAt(i);
                 if (s.Kind < 0) { Explode(s.To, Crater[s.Level], Blast[s.Level]); continue; }
-                stash.Add(s.Kind); Fill(); game.Sfx.At("drop", s.To, 0.6f, 1, 30);
+                if (!game.Net.Guest) { stash.Add(s.Kind); Fill(); game.Net.SendStash(); }
+                game.Sfx.At("drop", s.To, 0.6f, 1, 30);
                 if (stash.Count == BoxSize) game.Hud.Toast("ROCCO: The box is full! Come and get your junk.");
                 else if (!game.Base.Museum.Has(s.Kind) && !game.Player.Carries(s.Kind) && stash.FindAll(x => x == s.Kind).Count == 1) game.Hud.Toast("ROCCO: Something NEW for the museum is in my box!");
             }
@@ -430,7 +529,7 @@ namespace Sahara
         void Explode(Vector3 at, float radius, float litres)
         {
             float got = 0;
-            for (int i = 0; i < 3; i++) got += game.Sand.Dig(at, radius * (1 - 0.2f * i), litres / 3);
+            for (int i = 0; i < 3 && !game.Net.Guest; i++) got += game.Sand.Dig(at, radius * (1 - 0.2f * i), litres / 3);
             var p = game.Player;
             p.Earn(got);
             if (Flat(at - Me) < 200) { p.Cloud(at + Vector3.up, 26, radius * 0.9f, radius * 2.6f); p.Burst(at + Vector3.up * 0.5f, 14, 1.2f, 9); }
