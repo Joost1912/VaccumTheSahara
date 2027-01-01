@@ -33,7 +33,7 @@ namespace Sahara
         public static bool Up()
         {
             if (Ready) return true;
-            if (over || Application.isBatchMode) return false;
+            if (over || Application.isBatchMode && !Loopback) return false;      // without a window only for the test
             try
             {
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SteamAppId")))      // not started by Steam

@@ -1,7 +1,7 @@
 # Mehrspieler-Test
 
 Startet drei echte Spiele auf einem Rechner (Host, Gast, Nachzügler) und vergleicht, ob alle dasselbe sehen: Sand, Geld, Käufe,
-Fahrzeuge, Helfer, Funde, Museum, Berge, Roulette, Finale, Verlassen und Wiederkommen.
+Fahrzeuge, LKW beladen, Helfer umbenennen, Funde, Museum, Berge, Roulette, Finale, Verlassen und Wiederkommen.
 
 **Nur in einer Kopie des Projekts ausführen:** Der Test löscht alle Welten des Spiels, das er startet.
 
@@ -9,7 +9,7 @@ Fahrzeuge, Helfer, Funde, Museum, Berge, Roulette, Finale, Verlassen und Wiederk
 2. In der Kopie in `ProjectSettings/ProjectSettings.asset` den `productName` in `VTSTest` ändern. So bleiben die echten Spielstände in Ruhe.
 3. `NetTest.cs` nach `Assets/Sahara/Scripts/` und `NetBuild.cs` nach `Assets/Sahara/Editor/` der Kopie legen.
 4. In Git Bash in der Kopie bauen: `bash Tools/NetTest/build.sh`
-5. Steam starten und anmelden. In Git Bash `Tools/NetTest/run.sh` starten. Dauert etwa zwei Minuten. Am Ende steht bei jedem `ALL GOOD` oder `FAILS n`.
+5. Steam starten und anmelden. In Git Bash `Tools/NetTest/run.sh` starten. Dauert etwa zwei Minuten. Am Ende steht bei jedem `ALL GOOD` oder `FAILS n`. Mit `NET_FLAGS=-batchmode` davor laufen die drei Spiele ohne Fenster (dann gibt es keine Bilder).
 
 `quit.sh` prüft, ob sich das Spiel sauber beendet (Exit-Code 0). Am 01.01.2027 stürzte ein Test-Build beim Beenden in
 `D3D12Core.dll` ab (Code 139), nachdem alles gespeichert war. Ein zweiter Build mit demselben Spielcode tat das nicht, und mit

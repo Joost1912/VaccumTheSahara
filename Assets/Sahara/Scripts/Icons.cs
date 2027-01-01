@@ -19,7 +19,7 @@ namespace Sahara
             var stage = Kit.Group(null, "Photo", new(300, 820, 0));
             var m = Kit.Model(stage, path, Vector3.zero);
             if (skin) Mascots.Dye(m, skin);
-            if (path == "Crew/Tool4") Kit.Crew(m, "Bag4", new(0, -0.035f, 0.42f), new(110, 0, 0)).localScale = new(0.8f, 1, 0.8f);
+            if (path == "Tools/Tool4") Kit.Model(m, "Tools/Bag4", new(0, -0.035f, 0.42f), new(110, 0, 0)).localScale = new(0.8f, 1, 0.8f);
 
             var sun = RenderSettings.sun ? RenderSettings.sun.transform.forward : Vector3.forward;
             sun.y = 0; sun = Quaternion.Euler(0, 25, 0) * (sun.sqrMagnitude < 0.01f ? Vector3.forward : sun.normalized);

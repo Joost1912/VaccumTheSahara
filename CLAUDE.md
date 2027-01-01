@@ -58,23 +58,29 @@ Plugin und Server müssen dieselbe Version haben, also immer beide zusammen aktu
 - Karte 1024 × 576 m mit Dünen, Bergen, Steinen und Kakteen. Der Sand ist überall wirklich abtragbar.
 - 16 Sammelstufen von „Bare Hands“ bis „The Holy Vacuum“, in fünf Seltenheiten.
 - Shop mit Fahrzeugen, Tuning, Sandpreis, Taschen, Schuhen, Robotern und Helfern.
-- 4 Fahrzeuge: Trolley Turbo, The Big Comb, Professor Mole, Cow Abductor 9000 (UFO). Wer eins über 1 Minute irgendwo stehen
-  lässt, findet es wieder in der Garage, der Sand im Tank bleibt drin.
+- 4 Fahrzeuge, alle mit eigener Aufgabe:
+  - **Sand Flea:** schneller Buggy, nur zum Fahren (kein Tank, sammelt nichts).
+  - **The Big Comb:** Erntemaschine mit breiter Walze, 350.000 L Tank.
+  - **Big Bertha:** LKW zum Hinstellen. Sammelt nichts selbst, ist das Zwischenlager: Hinten mit E Sand einladen, vorne einsteigen und
+    zum Band fahren. Wer mit einem anderen Fahrzeug vorbeifährt, lädt automatisch um. Fährt als Einziger nie allein heim.
+  - **Cow Abductor 9000:** UFO mit Saugstrahl.
+- Buggy, Erntemaschine und UFO stehen nach 5 Minuten ohne Fahrer wieder in der Garage, der Sand im Tank bleibt drin.
 - Der Shop geht Schritt für Schritt: erst der vorige Artikel der Reihe, dann genug Geld **und** genug saubere Wüste
   (`Need`, in Prozent). Fahrzeuge haben große Tanks und sind schnell, Tools saugen ähnlich stark.
 - Riesenbild unter dem Sand: 1 m² ist 1 Pixel. Rund um die Basis liegt nur der orange Hintergrund.
 - Finale: Kamerafahrt nach oben, bis das ganze Bild zu sehen ist.
 
 **Zweite Runde (neun Wünsche)**
-1. 98 eigene Sounds und Musik, Musik getrennt regelbar.
+1. 103 eigene Sounds und Musik, Musik getrennt regelbar.
 2. Freigelegte Steine zerspringen (Geld), Kakteen bekommen Gesicht und Schuhe und rennen weg, die 44 Berge niesen und
-   werden platt. Vier Helfer, je zweimal trainierbar. Sie arbeiten **selbstständig in eigenen Ecken**, laufen dem Spieler nicht
-   nach und machen Pause auf der Liege: Oma Gerda (saugt), Rocco Raccoon (sammelt Funde in die Kiste „Rocco's Loot“ an der
-   Basis, mit E leeren), Sand Express (Kamel, trägt Sand zum Band), Boomer (sprengt im eigenen Steinbruch).
+   werden platt. Drei Helfer, je zweimal trainierbar. Sie arbeiten **selbstständig in eigenen Ecken**, laufen dem Spieler nicht
+   nach und machen Pause auf der Liege: Gerda (saugt), Sand Express (Kamel, trägt Sand zum Band), Boomer (sprengt im eigenen
+   Steinbruch). Im Shop kann man sie mit RENAME umtaufen, der Name schwebt über dem Kopf.
 3. ~~Neues Fahrzeug: Sticky Ball~~ (auf Wunsch wieder entfernt, alte Spielstände bekommen 15 Mio. $ zurück).
 4. Emote-Rad mit 8 Emotes.
 5. Tastenbelegung unter Einstellungen, frei änderbar. Keine Tastenleiste mehr unten im Bild.
-6. 24 verschiedene Funde und ein Museum mit beschrifteten Plätzen, in das man sie selbst stellt. +2 % Sandpreis pro Stück.
+6. 24 verschiedene Funde, **jeder nur ein einziges Mal auf der Karte**, und ein Museum mit beschrifteten Plätzen, in das man sie
+   selbst stellt. Reines Sammeln nebenbei: kein Geld, keine Prozente, kein Verkauf. Leere Plätze verraten grob, wo der Fund liegt.
 7. Inventarleiste mit 5 Plätzen.
 8. Easter Egg: geheimes Casino im Hauptgebäude. Dreimal mit E an die Glastür klopfen. Live-Roulette mit Rot/Schwarz ×2,
    Grün ×36 und MAX-Knopf. Nur Spielgeld, faires Rad mit 37 Fächern. Die Tür soll im Spiel nicht verraten werden.
@@ -82,6 +88,26 @@ Plugin und Server müssen dieselbe Version haben, also immer beide zusammen aktu
 
 **Standardtasten:** WASD laufen, Shift rennen/Turbo, Leertaste springen/steigen, C sinken (UFO), linke Maustaste sammeln,
 E benutzen, V Kamera, B halten für Emotes, P Wüste von oben, 1–5 oder Mausrad Inventar, ESC Menü.
+
+**Dritte Runde (Liste nach dem ersten gemeinsamen Spielen, 01.01.2027)**
+- Meldungen in der Mitte sind kleiner.
+- Unter dem Geld steht „robots and helpers: +$X per second“. Das Geld, das „von allein“ kommt, war kein Fehler: Roboter und Helfer
+  verkaufen ihren Sand selbst.
+- Am Verkaufsband kann niemand graben (`AtBelt` im `PlayerController`), sonst könnte man dort stehen bleiben und endlos verkaufen.
+- Fahrzeuge und Helfer neu modelliert, im Stil der Basis (Creme, Orange, Dunkelgrau).
+- Entfernt: Trolley Turbo, Professor Mole, Rocco Raccoon samt Kiste, Souvenirladen im Museum, +2 % pro Fund.
+
+**Vierte Runde (neue Waffen, 01.01.2027)**
+- Alle 15 Sammelstufen nach den Händen neu modelliert, eigenes Set `Art/Tools`. Sie sollen **absichtlich nicht** wie die Basis aussehen: jede hat ihren
+  eigenen Stil (Spielzeugeimer, Elefant, Oktopus mit Kapitänsmütze, Hai, Mars-Portal ...).
+- Drei Stufen saugen nicht, sondern greifen an (`Attack` in `Tools.cs`, Bewegung und Auslösen in `PlayerController.cs`, Wirkung in `Attacks.cs`). Der Sand fliegt
+  danach in die eigene Tasche. Die erste Fassung (Hühner-Bazooka, Hammer zum Ausholen, Laserpointer mit Katzenpfote) fand das Team schlecht: klicken und
+  zuschauen macht keinen Spaß. Deshalb **bewegen alle drei jetzt den Spieler selbst**:
+  - **Pogo of Doom** (Epic, Stufe 7): halten zum Hüpfen, jeder Sprung geht höher, jede Landung sprengt einen Krater. In der Luft loslassen = Sturzflug.
+  - **Hammer of Oops** (Legendary, Stufe 12): halten und mit dem Hammer immer schneller im Kreis wirbeln, dabei herumlaufen. Loslassen = großer Schlag mit Schockwelle.
+  - **Tuba of Doom** (Mythic, Stufe 13): bläst eine Sandwelle 32 m weit durch die Wüste. Rückstoß, und wer nach unten bläst, fliegt hoch.
+  - Mitspieler, die im Weg stehen, werden durch die Luft geschleudert (`PlayerController.Shove`).
+- Gespeichert wird nur die Nummer der Stufe. Wer eine ersetzte Waffe schon hatte, hat jetzt automatisch die neue.
 
 **Mehrspieler**
 - Hauptmenü > Multiplayer: „Spiel hosten“ oder den 6-stelligen Code vom Host eintippen und „Beitreten“. Der Code steht beim Host im
@@ -91,18 +117,20 @@ E benutzen, V Kamera, B halten für Emotes, P Wüste von oben, 1–5 oder Mausra
 - Läuft komplett über Steam (Paket Steamworks.NET, MIT, fest auf 2025.165.0): Der Code steckt in einer Steam-Lobby, die Daten gehen
   direkt oder über Valves Server. Kein Port, keine IP, kein VPN. Steam muss laufen, jeder braucht einen eigenen Account.
 - Bis es eine eigene Steam-App gibt, läuft das Spiel als Valves Test-App „Spacewar“ (480). Später nur `Steam.App` in `Steam.cs` ändern.
+- Den LKW können alle zusammen beladen, Helfernamen gelten für alle.
+- Wer geht, gibt seine Funde ans Museum, damit keiner verloren ist.
 - Alle brauchen dieselbe Spielversion. Im Mehrspieler hält die Pause die Zeit nicht an.
 
 ## Offen
 
-- **Mehrspieler mit echten Leuten ausprobieren.** Getestet sind drei Spiele auf einem Rechner und die Verbindung über Valves Server
-  mit einem Test-Gast, noch nicht zwei Rechner mit zwei Steam-Accounts.
+- Mehrspieler: Am 01.01.2027 haben zwei Leute an zwei Rechnern etwa 1,5 Stunden zusammen gespielt, es lief. Mehr als zwei Leute sind nur
+  auf einem Rechner getestet.
 - Steam-Einladungen sind gebaut, aber ungetestet. Solange das Spiel als „Spacewar“ läuft, muss es beim Annehmen schon offen sein, sonst
   startet Steam das echte Spacewar. Der Knopf „Einladen“ erscheint nur, wenn Steams Overlay im Spiel läuft.
 - Für Steam braucht das Team ein Steamworks-Konto und eine eigene App-Nummer. Kein Rauswerfen von Mitspielern bisher.
 - Rückmeldung nach echtem Spielen fehlt: Lautstärke und Klang der Sounds (bisher nur technisch geprüft, nicht angehört),
   Preise, Spielgefühl.
-- Spielzeit: Der Testbot braucht 4,4 Stunden, ein langsamer Bot 4,9. Das letzte Upgrade kommt nach knapp 3 Stunden. Noch hat
+- Spielzeit: Der Testbot braucht 4,0 Stunden und holt 67 % des Sands mit Fahrzeugen. Das letzte Upgrade kommt nach knapp 3 Stunden. Noch hat
   kein Mensch das Spiel mit diesen Zahlen ganz durchgespielt.
 - Falls es mal in einen Store soll: Simuliertes Glücksspiel kann die Altersfreigabe beeinflussen.
 
@@ -118,6 +146,7 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 | `PlayerController`, `Arms`, `Hose` | Spieler, Kameras, Sammeln, Geld, sichtbare Hände |
 | `Mascot` | die 6 Figuren mit Animationen und Emotes |
 | `Tools`, `Upgrades`, `UpgradeMenu` | Sammelstufen, alle Kaufartikel und Preise, Shop-Oberfläche |
+| `Attacks` | Krater, Schockwelle und Sandwelle der drei Angriffswaffen |
 | `Machine`, `Robots`, `Helpers` | Fahrzeuge, Putzroboter, Helfer |
 | `Scenery`, `Mountains` | Steine, Kakteen, Gras und was beim Freilegen passiert |
 | `Finds`, `Museum`, `Hotbar`, `Icons` | Funde, Museum, Inventarleiste, Symbole |
@@ -145,15 +174,20 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 ## Vorsicht
 
 - `DuneHeight` in `Terrain.cs` und die Nummern und Positionen der Funde nicht ändern, sonst passen alte Spielstände nicht.
+- Alte Spielstände bringt `Modernize` in `SaharaGame.cs` beim Laden auf den neuen Stand: Geld zurück für Entferntes, Trolley → Sand Flea,
+  Mole → Big Bertha, doppelte Funde weg, Roccos Kiste und die Taschen der Gäste ins Museum. Diese Funktion nicht ausdünnen.
 - Geld ist `long`. Neue Felder in `World` (in `Worlds.cs`) brauchen einen sinnvollen Standardwert für alte Dateien.
 - Helfer werden als `"Name 1"`, `"Name 2"`, `"Name 3"` gespeichert. Artikelnamen deshalb nicht umbenennen.
 - Wer Nachrichten in `Net.cs`/`Link.cs` ändert, muss `Net.Protocol` erhöhen, sonst reden zwei Versionen aneinander vorbei.
-- Was die Welt verändert (Sand, Geld, Funde, Fahrzeuge, Käufe), muss auch über `Net` laufen, sonst sehen es die Mitspieler nicht.
+- Was die Welt verändert (Sand, Geld, Funde, Fahrzeuge, LKW-Ladung, Helfernamen, Käufe), muss auch über `Net` laufen, sonst sehen es die Mitspieler nicht.
 - Eine `Canvas` gehört auf ein eigenes Objekt: Sie verschiebt das Objekt, auf dem sie sitzt, samt allem darunter.
 - Schrift in Blender-Modellen über die Funktion `T()` aus `Base/Source~/base.py`, sonst zeigen Buchstaben nach innen.
 
 - Preise und Grenzen (`Price`, `Need` in `Tools.cs`, `Machine.cs`, `Upgrades.cs`) hängen zusammen. Wer Saugleistung, Tank oder
   Radius ändert, sollte danach den Bot laufen lassen. Mit `BOT_PLAN=1` rechnet er passende Preise aus (siehe README dort).
+- Bei einer Attacke gräbt nur der, der sie auslöst (`PlayerController.Bite`). Die Mitspieler sehen nur die Show (`Msg.Strike`), die Löcher kommen wie immer als `Msg.Digs`.
+- `Standalone: STEAMWORKS_NET` in `ProjectSettings.asset` nicht entfernen. Fehlt es, trägt das Steam-Paket es bei jedem Play nach, Unity lädt mitten im
+  Spiel neu, und danach hängt alles mit tausenden Fehlern. `Editor/PlayGuard.cs` verhindert das Neuladen während des Spielens zusätzlich.
 - UFO und „The Holy Vacuum“ sind absichtlich fast gleich stark. Kleine Änderungen am UFO-Tank kippen das.
 
 ## Testen
@@ -174,3 +208,7 @@ Der Mehrspieler-Test liegt in `Tools/NetTest/`: drei Spiele auf einem Rechner, e
   fahren nach 1 Minute heim, Sticky Ball und die Prozent-Anzeige oben links entfernt.
 - 01.01.2027: Unity-MCP-Plugin eingebaut, Claude kann direkt mit dem Unity-Editor reden.
 - 01.01.2027: Mehrspieler über Steam mit Code eingebaut (Host und bis zu 7 Gäste), mit Test in `Tools/NetTest/`. Alle alten Testteile bestanden.
+- 01.01.2027: Erstes gemeinsames Spielen, danach die dritte Runde (siehe oben): Buggy und LKW, neue Modelle, einmalige Funde, umbenennbare
+  Helfer, kein Graben am Band. `Net.Protocol` ist jetzt 3.
+- 01.01.2027: Vierte Runde (siehe oben): alle Waffen neu modelliert, drei davon mit eigener Attacke. `Net.Protocol` ist jetzt 4. Alle Testteile, der Bot (4,0 Stunden) und der Mehrspieler-Test bestanden.
+- 01.01.2027: Chicken Bazooka und Laser Pointer raus, dafür Pogo of Doom und Tuba of Doom, der Hammer wirbelt jetzt. The Big Comb: 350.000 L Tank (vorher 150.000), schneller und stärker. Fahrzeuge fahren erst nach 5 Minuten heim. Alle Testteile, Bot und Mehrspieler-Test bestanden.

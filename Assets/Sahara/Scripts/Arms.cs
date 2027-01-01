@@ -41,7 +41,8 @@ namespace Sahara
         public Transform Hold(int newTier)
         {
             tier = newTier; draw = 1;
-            tool.localScale = Vector3.one * (tier == 15 ? 0.62f : 0.85f);      // the wings would cover half the view
+            tool.localScale = Vector3.one * (tier == 15 ? 0.62f : tier == 12 ? 0.66f : tier is 13 or 14 ? 0.74f : 0.85f);      // the big ones would cover half the view
+            Charge = Whirl = slam = 0;
             var mouth = Tools.BuildModel(tool, tier);
             filling = mouth.parent.GetComponent<ToolFill>();
             Grip(false, tier > 0);
@@ -57,6 +58,9 @@ namespace Sahara
         void NoShadows() { foreach (var r in rig.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off; }
 
         public void Scoop() => scoop = 1;
+        /// The hammer: how fast it goes around you (0-1) and where it is right now, in degrees. Slam: down it comes.
+        public float Charge, Whirl; float slam;
+        public void Slam() => slam = 1;
         public void Kick(float k) => kick = Mathf.Clamp(kick + k, -1, 1);
 
         /// Where a point of the small rig seems to be in the real world, so sand flies there at its real size.
@@ -89,6 +93,15 @@ namespace Sahara
                 r += new Vector3(-0.12f, tier == 1 ? 0.02f : -0.16f, 0.30f) * dip;
                 if (tier is 1 or 2) rr = Quaternion.Euler(info.Tilt - (tier == 1 ? 55 : -26) * dip, -17, 0);
                 if (tier is 1) r += new Vector3(-0.03f, 0.10f, 0.12f);
+                if (tier is 6 or 9 or 11 or 15) r += new Vector3(0.02f, 0.07f, 0.16f);      // the animals want to be seen
+                slam = Mathf.Max(0, slam - dt / 0.5f);
+                if (info.Attack == Attack.Hammer && slam > 0)
+                {
+                    float down = Mathf.Clamp01(slam * 2.2f);
+                    rr = Quaternion.Euler(Mathf.Lerp(info.Tilt, 48, down), -17, 0); r += new Vector3(-0.16f, -0.02f, 0.28f) * down;
+                }
+                if (info.Attack == Attack.Pogo) { r = new Vector3(0.22f, -0.25f + kick * -0.16f, 0.95f) + move; rr = Quaternion.Euler(58 - kick * 10, -4, 0); }
+                if (info.Attack == Attack.Tuba) { r += new Vector3(-0.10f, 0.05f - kick * 0.05f, 0.10f - kick * 0.25f); rr = Quaternion.Euler(-14 * kick, -11, 0); }
                 if (pouring) { r += new Vector3(-0.10f, 0.12f, 0.12f); rr = Quaternion.Euler(tier == 1 ? 95 : tier == 2 ? 55 : 28, -17, 0); }
             }
             handL.localPosition = Vector3.Lerp(handL.localPosition, l, dt * 22); handR.localPosition = Vector3.Lerp(handR.localPosition, r, dt * 22);
@@ -99,6 +112,13 @@ namespace Sahara
             cup.localPosition = Vector3.Lerp(cup.localPosition, at, dt * 20);
             cup.localRotation = Quaternion.Slerp(cup.localRotation, Quaternion.Euler(pouring ? 46 : 32 * dip - 6, 0, Mathf.Sin(step) * 3 * walk), dt * 14);
             Mascot.Bowl(cup, cupSand, handL, handR, carry, inHands);
+            if (Charge > 0 && info.Attack == Attack.Hammer)
+            {
+                // Once around the head, low enough to see where you are running
+                float a = Whirl * Mathf.Deg2Rad, k = Mathf.Min(1, Charge * 7);
+                handR.localPosition = Vector3.Lerp(handR.localPosition, new Vector3(Mathf.Sin(a) * 0.60f, -0.62f + 0.05f * Mathf.Sin(a * 2), 0.25f + Mathf.Cos(a) * 0.60f), k);
+                handR.localRotation = Quaternion.Slerp(handR.localRotation, Quaternion.Euler(6, Whirl, 0), k);
+            }
             Sleeves();
         }
 

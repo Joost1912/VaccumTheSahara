@@ -274,64 +274,11 @@ for i in range(6): box((0,-.002,-.12+i*.075),(.17,.02,.03),'boot',.004)
 for i in range(3): tube([(-.09,.135-.012*i,.12+.045*i),(0,.185-.016*i,.13+.045*i),(.09,.135-.012*i,.12+.045*i)],.007,'darkgrey')
 done('Boot')
 
-# ================================================================== tools (origin = grip, working end forward)
-# 1 beach bucket
-lathe([(0,-.32),(.145,-.32),(.155,-.31),(.205,-.03),(.225,-.03),(.232,-.015),(.225,0),(.195,0),(.142,-.295),(0,-.295)],'red',(0,0,.20),res=64)
-for y,r in ((-.10,.196),(-.24,.172)): ring((0,y,.20),r,.008,'yellow')
-for k in range(5):                                         # sand-castle turrets pressed into the side
-    a = -1.0+k*.5; c = Vector((math.sin(a)*.187,-.17,.20+math.cos(a)*.187)); box(c,(.055,.07,.02),'yellow',.006,(8,math.degrees(a),0)); [box(c+Vector((math.cos(a)*d,.045,-math.sin(a)*d)),(.016,.025,.02),'yellow',.003,(8,math.degrees(a),0)) for d in (-.02,0,.02)]
-for s in (-1,1): cyl((s*.205,-.03,.20),(s*.245,-.03,.20),.022,.022,'yellow')
-tube([(-.235,-.03,.20),(-.225,.08,.20),(-.15,.20,.20),(0,.25,.20),(.15,.20,.20),(.225,.08,.20),(.235,-.03,.20)],.010,'chrome'); cyl((-.075,.247,.20),(.075,.247,.20),.024,.024,'white')
-done('Tool1',off=(0,-.25,-.20))
-# 2 dustpan deluxe
-box((0,-.12,.52),(.62,.018,.42),'mint',.006,(6,0,0)); box((0,-.045,.305),(.62,.15,.02),'mint',.008); [box((s*.305,-.065,.47),(.018,.12,.35),'mint',.006,(8,0,0)) for s in (-1,1)]
-box((0,-.142,.735),(.63,.02,.03),'darkgrey',.006); [box((-.24+i*.08,-.108,.52),(.012,.012,.36),'mint',.004,(6,0,0)) for i in range(7)]
-tube([(0,-.02,.31),(0,.005,.2),(0,0,.05),(0,-.01,-.12)],[.03,.028,.030,.036],'wood'); ring((0,-.01,-.13),.022,.007,'brass','x'); [ring((0,0,z),.033,.006,'brass','z') for z in (.13,.16)]
-box((0,-.035,.294),(.26,.06,.006),'brass',.003); text('DELUXE',(0,-.035,.288),.055,'black',(0,180,0),.002)
-done('Tool2')
-# 3 crumb sucker 3000
-blob([ell((0,.0,.13),(.23,.22,.40),'pink'), ell((0,.015,-.02),(.17,.16,.26),'pink')],'pink',.010,5)
-tube([(0,.07,.24),(0,.17,.17),(0,.185,.04),(0,.13,-.09),(0,.05,-.13)],[.03,.028,.027,.028,.032],'white')
-lathe([(.112,0),(.118,.02),(.115,.16),(.10,.21),(.07,.23)],'glass',(0,-.012,.30),(90,0,0)); ring((0,-.012,.305),.118,.012,'chrome','z')
-box((0,-.03,.60),(.27,.055,.20),'white',.018,(4,0,0)); box((0,-.035,.705),(.29,.045,.03),'darkgrey',.008); cyl((0,-.015,.50),(0,-.025,.56),.055,.075,'white')
-for i in range(5): box((0,-.005+.0*i,-.115+.02*i),(.176-.01*abs(i-3),.10,.007),'darkgrey',.002)
-cyl((0,.115,.235),(0,.128,.235),.022,.02,'red'); text('CRUMB\n3000',(.112,.01,.13),.045,'cream',(0,90,0),.003); text('CRUMB\n3000',(-.112,.01,.13),.045,'cream',(0,-90,0),.003)
-for i in range(4): ell((.05-.033*i,.098,.31),(.014,.008,.014),'mint' if i>1 else 'darkgrey')
-done('Tool3',off=(0,-.185,-.03))
-# 4 grandma's vacuum
-tube([(0,.05,-.20),(0,.03,-.08),(0,0,.05)],[.036,.030,.030],'black'); tube([(0,.0,.05),(0,-.17,.55),(0,-.33,1.02)],.026,'chrome')
-ring((0,.045,.075),.045,.012,'brass','z'); ring((0,-.10,.61),.05,.012,'brass','z')
-lathe([(0,-.12),(.12,-.12),(.15,-.09),(.15,.02),(.11,.075),(.05,.09),(0,.09)],'green',(0,-.32,1.0),(12,0,0))
-box((0,-.40,1.16),(.72,.10,.25),'green',.035,(3,0,0),.94); box((0,-.445,1.16),(.74,.03,.27),'chrome',.012,(3,0,0)); box((0,-.455,1.285),(.70,.035,.03),'black',.01)
-cyl((0,-.365,1.275),(0,-.37,1.315),.055,.062,'chrome'); ell((0,-.37,1.312),(.11,.11,.035),'lamp')
-for s in (-1,1):
-    cyl((s*.30,-.43,1.03),(s*.355,-.43,1.03),.055,.055,'black'); cyl((s*.35,-.43,1.03),(s*.362,-.43,1.03),.03,.03,'chrome')
-for i in range(16): tube([(-.33+.044*i,-.46,1.20),(-.33+.044*i,-.505,1.215)],.009,'hair',res=6)
-text('Hoovina',(0,-.352,1.13),.10,'cream',(-90,180,0),.003)
-tube([(0,.04,-.18),(-.06,-.05,-.12),(-.09,-.16,.05),(-.05,-.18,.3),(-.12,-.28,.7),(-.06,-.32,.95)],.009,'black')
-done('Tool4',off=(0,-.035,.08))
-o = lathe([(.02,-.30),(.10,-.27),(.155,-.16),(.165,0),(.14,.15),(.08,.26),(.035,.30)],'floral',res=56); folds(o,.018,9,(1,.4,1))
-for x,y in ((.05,.02),(-.06,-.10),(-.03,.13)):
-    z = -.168 if y<.1 else -.152
-    ell((x,y,z),(.03,.03,.03),'yellow'); [ell((x+.032*math.cos(k*1.257),y+.032*math.sin(k*1.257),z),(.036,.036,.018),'white') for k in range(5)]
-done('Bag4')
 # loose sand: unit heap (radius 1, height 1) and the filling of the crumb sucker
 o = lathe([(1,-.12),(1.0,0),(.86,.16),(.68,.42),(.46,.72),(.24,.93),(0,1)],'sand',res=40); folds(o,.05,2.6)
 done('Heap',1,180)
 lathe([(0,-.105),(.8,-.105),(1,-.09),(1,.07),(.8,.10),(0,.105)],'sand',e=(90,0,0)); done('Fill3')
-# 5 backwards leafblower
-blob([ell((0,.0,-.02),(.44,.44,.50),'yellow'), ell((0,-.06,.18),(.30,.30,.36),'yellow')],'yellow',.014,4)
-lathe([(0,0),(.17,0),(.185,.015),(.185,.05),(.165,.065),(0,.065)],'black',(.20,0,-.03),(0,0,-90)); [ring((.265,0,-.03),r,.007,'chrome','x') for r in (.05,.09,.13)]; [box((.268,0,-.03),(.012,.30,.012),'chrome',.004,(k*45,0,0)) for k in range(4)]
-tube([(0,.19,.14),(0,.29,.08),(0,.31,-.06),(0,.25,-.19),(0,.12,-.24)],[.03,.03,.034,.03,.03],'black'); box((0,.265,.04),(.02,.05,.045),'red',.008,(20,0,0))
-L = lathe([(.115,0),(.13,.02),(.12,.12),(.125,.14),(.125,.18),(.12,.20),(.13,.62),(.145,.64),(.145,.68),(.135,.70),(.15,.95)],'darkgrey',(0,-.09,.30),(95,0,0))
-for z in (.46,.62,.78): ring((0,-.10-.012*(z-.3)*6,z),.129,.010,'black','z')
-lathe([(.15,0),(.17,.0),(.30,.17),(.315,.17),(.32,.20),(.295,.20),(.15,.02)],'red',(0,-.165,1.20),(95,0,0)); ring((0,-.183,1.395),.31,.018,'yellow','z')
-for k in range(5): tube([(math.cos(q)*.150,-.148-.012*k+math.sin(q)*.150,.90+.035*k+.02*math.sin(q*(1+k%2)+k)) for q in [j*math.tau/28 for j in range(28)]],.016,'tape',closed=True,smooth=False,res=8)
-tube([(.10,-.05,.93),(.19,-.09,.97),(.23,-.17,.95)],[.016,.013,.004],'tape')
-cyl((-.16,-.12,-.12),(-.30,-.14,-.16),.035,.03,'chrome'); ring((-.30,-.14,-.16),.028,.008,'black','x'); cyl((-.12,.17,-.08),(-.13,.235,-.09),.045,.045,'red'); ring((-.13,.235,-.09),.043,.01,'black')
-box((0,-.235,-.02),(.26,.05,.34),'black',.02); tube([(.12,.12,-.18),(.20,.14,-.24),(.24,.05,-.22),(.26,0,-.14)],.008,'red')
-box((-.215,.03,.02),(.012,.12,.22),'white',.004); text('THIS WAY',(-.223,.055,.02),.05,'black',(0,-90,0),.002); text('--->',(-.223,.005,.02),.07,'red',(0,-90,0),.002)
-done('Tool5',off=(0,-.305,.03))
+
 
 TEX = dict(denim='denim_fabric_03',denimdark='denim_fabric_03',shirt='cotton_jersey',stripe='cotton_jersey',cap='cotton_jersey',capdark='cotton_jersey',sack='hessian_230',floral='floral_jacquard',leather='brown_leather')
 GLOSS = dict(eyewhite=.85,glove=.72,glovein=.6,chrome=.85,brass=.7,glass=.9,red=.7,boot=.68,black=.6,yellow=.6,pink=.7,mint=.55,white=.6,blue=.6,green=.62,nose=.5,skin=.42,lamp=.8,sole=.45,hair=.35,tooth=.8,wood=.4,tape=.5)
@@ -344,15 +291,14 @@ O = bpy.data.objects; U = lambda n,p: setattr(O[n],'location',B(p))
 def dup(n,p,s=1):
     d = O[n].copy(); bpy.context.collection.objects.link(d); d.location = B(p); d.scale = (s,s,s); return d
 U('Body',(0,.3,0)); U('Head',(0,1.32,0)); U('Sack',(0,.85,-.55)); O['Sack'].scale=(.6,.6,.6); U('GloveL',(-.62,.75,.15)); U('GloveR',(.62,.75,.15)); U('Boot',(-.2,0,.05)); dup('Boot',(.2,0,.05))
-for i,n in enumerate(('Bag4','Heap','Fill3','GloveROpen')): O[n].location=B((-30-i*3,0,0))
+for i,n in enumerate(('Heap','Fill3','GloveROpen')): O[n].location=B((-30-i*3,0,0))
 U('Brows',(0,1.32+.40,.33)); U('Plunger',(0,1.32+.66,-.06))
 for s,n in ((-1,'LidL'),(1,'LidR')):
     U(n,(s*.16,1.32+.23,.24)); ell((s*.16,1.55,.24),(.3,.3,.3),'eyewhite'); ell((s*.16,1.54,.37),(.12,.12,.08),'black')
-for i in range(5): O['Tool%d'%(i+1)].location = B((1.5+(i%3)*1.0,1.5 if i<3 else .75,(-.3))) if i<3 else B((1.6+(i-3)*1.5,.62,-.2)); O['Tool%d'%(i+1)].rotation_euler=(0,0,math.radians(55))
 sc = bpy.context.scene; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.65,.8,1); w.node_tree.nodes['Background'].inputs[1].default_value=.7
 l = bpy.data.lights.new('s','SUN'); l.energy = 3.5; l.angle=.1; lo = bpy.data.objects.new('s',l); lo.rotation_euler=(math.radians(50),0,math.radians(-35)); bpy.context.collection.objects.link(lo)
 cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); sc.camera = co
 sc.render.engine='BLENDER_EEVEE'; sc.view_settings.view_transform='Standard'
 def shot(n,p,t,lens,w,h):
     co.location=B(p); co.rotation_euler=(B(t)-B(p)).to_track_quat('-Z','Y').to_euler(); cam.lens=lens; sc.render.resolution_x=w; sc.render.resolution_y=h; sc.render.filepath=OUT+'/'+n; bpy.ops.render.render(write_still=True)
-shot('front.png',(1.3,1.6,4.8),(0,1.15,0),62,800,900); shot('back.png',(-1.8,1.8,-4.6),(0,1.15,0),62,800,900); shot('tools.png',(2.5,1.4,6),(2.5,1.0,0),58,1300,800)
+shot('front.png',(1.3,1.6,4.8),(0,1.15,0),62,800,900); shot('back.png',(-1.8,1.8,-4.6),(0,1.15,0),62,800,900)

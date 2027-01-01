@@ -4,15 +4,12 @@ using UnityEngine.UI;
 
 namespace Sahara
 {
-    /// The little museum next to the garages: one place for every kind of find. You carry them in yourself.
+    /// The little museum next to the garages: one place for every kind of find. You carry them in yourself. Just for the collection: it pays nothing.
     public class Museum : MonoBehaviour
     {
         class Place { public Transform Spot, Arrow; public Text Label; public bool Full; }
         static readonly Vector3 Pos = new(-14.6f, SandField.SlabTop, -9.9f);
         public static Vector3 Door => Pos + new Vector3(0, 0, -5);
-        public static Vector3 ShopPoint => Pos + new Vector3(2.75f, 0, -1.4f);
-        /// The whole team earns this much more per litre for every exhibit.
-        public const float Fame = 0.02f;
 
         readonly Place[] places = new Place[FindInfo.All.Length];
         SaharaGame game;
@@ -56,9 +53,6 @@ namespace Sahara
                 Write(k);
             }
             counter = Kit.Sign(transform, "", new(0, 3.02f, 2.79f), 6.4f, 0.6f, Palette.Navy);
-            var box = Kit.Model(transform, "Base/CrateLow", new(2.75f, 0.1f, -2.35f), default, 0.8f);
-            var bc = box.gameObject.AddComponent<BoxCollider>(); bc.center = new(0, 0.35f, 0); bc.size = new(1.5f, 0.7f, 0.9f);
-            Kit.Sign(transform, "GIFT SHOP\nwe buy duplicates", new(2.75f, 1.35f, -2.80f), 1.9f, 0.7f, Palette.Navy, 180);
             for (int s = -1; s <= 1; s += 2)
             {
                 var l = new GameObject("Glow").AddComponent<Light>();
@@ -75,7 +69,7 @@ namespace Sahara
             p.Label.color = p.Full ? Color.Lerp(FindInfo.Colors[info.Rarity], Color.white, 0.25f) : new Color(0.55f, 0.52f, 0.50f);
         }
 
-        void Counter() => counter.text = Count == places.Length ? "COMPLETE!  The desert has nothing left to hide." : $"{Count} of {places.Length} exhibits     sand sells for +{Count * Fame * 100:0} %";
+        void Counter() => counter.text = Count == places.Length ? "COMPLETE!  The desert has nothing left to hide." : $"{Count} of {places.Length} exhibits     there is only one of each";
 
         void Exhibit(int k)
         {
@@ -115,34 +109,24 @@ namespace Sahara
                 Deliver(p, best);
                 return null;
             }
-            if (Flat(ShopPoint - at) < 1.5f)
-            {
-                int n = 0; long pay = 0;
-                foreach (var (kind, count) in p.Pockets) { int spare = count - (Has(kind) ? 0 : 1); if (spare <= 0) continue; n += spare; pay += spare * Worth(kind); }
-                if (n == 0) return "GIFT SHOP: Bring me things the museum already has.";
-                if (!use) return $"{key}  Sell {n} duplicate{(n == 1 ? "" : "s")} for {Upgrades.Short(pay)}";
-                for (int k = 0; k < places.Length; k++) while (p.CountOf(k) > (Has(k) ? 0 : 1)) p.TakeOut(k);
-                p.AddMoney(pay); game.Sfx.Play("buy", 0.8f);
-                game.Hud.Toast($"GIFT SHOP: Beautiful junk! Here are {Upgrades.Short(pay)}.");
-                return null;
-            }
             // Reading the labels
-            best = -1; near = 1.5f;
-            var eye = Quaternion.Euler(0, p.CameraYaw, 0) * Vector3.forward;
+            best = -1; near = 1.7f;
+            var eye = Camera.main.transform;       // the long shelf has two rows, so looking up or down matters
             for (int k = 0; k < places.Length; k++)
             {
-                if (!places[k].Full) continue;
                 var way = places[k].Spot.position - at; way.y = 0;
-                float d = way.magnitude + Vector3.Angle(way, eye) / 60;
+                float d = way.magnitude * 0.2f + Vector3.Angle(places[k].Spot.position + Vector3.up * 0.15f - eye.position, eye.forward) / 30;
                 if (way.magnitude < 1.9f && d < near) { near = d; best = k; }
             }
-            if (best >= 0) return $"{FindInfo.All[best].Name}:  {FindInfo.All[best].Text}";
-            foreach (var (kind, _) in p.Pockets) if (!Has(kind)) return "Follow the yellow arrow to an empty place.";
-            return null;
+            foreach (var (kind, _) in p.Pockets) if (!Has(kind) && (best < 0 || !places[best].Full)) return "Follow the yellow arrow to an empty place.";
+            if (best < 0) return null;
+            if (places[best].Full) return $"{FindInfo.All[best].Name}:  {FindInfo.All[best].Text}";
+            // An empty place tells roughly where to look
+            if (!game.Finds.Where(best, out var there)) return "Empty. Somebody has it in their pockets!";
+            var far = there - Pos; int eighth = Mathf.RoundToInt(Mathf.Atan2(far.x, far.z) * Mathf.Rad2Deg / 45 + 8) % 8;
+            return $"Empty. Rumour has it: about {Mathf.Max(10, Mathf.Round(Flat(far) / 10) * 10):0} m {directions[eighth]} of here.";
         }
-
-        /// What something is worth right now: it grows with the progress and the sand price, so finds never get boring.
-        public long Worth(int kind) => (long)game.Worth(FindInfo.Worth[FindInfo.All[kind].Rarity]);
+        static readonly string[] directions = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
 
         public void Deliver(PlayerController p, int kind)
         {
@@ -151,31 +135,28 @@ namespace Sahara
             Accept(kind, game.Net.Me);
         }
 
-        /// The host takes an exhibit from any player. If somebody else was faster it counts as a duplicate for the gift shop.
+        /// The host takes an exhibit from any player.
         public void Accept(int kind, int who)
         {
-            if (Has(kind)) { game.Player.AddMoney(Worth(kind)); return; }
-            long pay = Worth(kind) * 3;
-            game.Net.TellExhibit(kind, who, pay);
-            Show(kind, who, pay);
+            if (Has(kind)) return;
+            game.Net.TellExhibit(kind, who);
+            Show(kind, who);
         }
 
         /// Everybody watches it rise.
-        public void Show(int kind, int who, long pay)
+        public void Show(int kind, int who)
         {
             if (kind >= places.Length || Has(kind)) return;
             var p = game.Player;
             Exhibit(kind); risen = kind; raised = 1;
-            game.Reward(pay);
             game.Sfx.Play("museum", 0.9f);
             p.Puff(places[kind].Spot.position, 6); if (who == game.Net.Me) p.Body.Cheer(2);
             if (Count == places.Length)
             {
-                long bonus = (long)game.Worth(60000);
-                game.Reward(bonus); game.Sfx.Play("fanfare", 0.9f);
-                game.Hud.Toast($"THE MUSEUM IS COMPLETE!  The mayor cries. Bonus {Upgrades.Short(bonus)}!");
+                game.Sfx.Play("fanfare", 0.9f);
+                game.Hud.Toast("THE MUSEUM IS COMPLETE!  The mayor cries.");
             }
-            else game.Hud.Toast($"{FindInfo.All[kind].Name} is on display!  +{Upgrades.Short(pay)} and sand sells for 2 % more.");
+            else game.Hud.Toast($"{FindInfo.All[kind].Name} is on display!  {Count} of {places.Length}.");
             game.Save();
         }
 

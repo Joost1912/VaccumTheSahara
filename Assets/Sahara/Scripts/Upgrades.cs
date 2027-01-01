@@ -70,7 +70,7 @@ namespace Sahara
                     items[i] = new Item
                     {
                         Name = t.Name, Joke = t.Joke, Price = t.Price, Need = t.Need, Index = tier, Model = Tools.ModelPath(tier),
-                        Effects = new[] { $"Collects {t.Rate:N0} L per second", $"Holds {t.Bag:N0} L of sand", $"Reach {t.Radius:0.0} m" }
+                        Effects = t.Does != null ? new[] { t.Does[0], t.Does[1], t.Does[2], $"Holds {t.Bag:N0} L of sand" } : new[] { $"Collects {t.Rate:N0} L per second", $"Holds {t.Bag:N0} L of sand", $"Reach {t.Radius:0.0} m" }
                     };
                 }
                 Add(names[r], Shelf.Tools, colors[r], r + 1, items);
@@ -80,7 +80,7 @@ namespace Sahara
             for (int i = 0; i < cars.Length; i++)
             {
                 var m = Machine.All[i];
-                cars[i] = new Item { Name = m.Name, Joke = m.Joke, Price = m.Price, Need = m.Need, Model = m.Path, Effects = new[] { m.Special, $"Collects {m.Rate:N0} L per second", $"Tank {m.Tank:N0} L", $"Opens garage {i + 1}" } };
+                cars[i] = new Item { Name = m.Name, Joke = m.Joke, Price = m.Price, Need = m.Need, Model = m.Path, Effects = m.Selling(i) };
             }
             Add("VEHICLES", Shelf.Machines, new(1f, 0.50f, 0.14f), 0, cars);
             Add("TUNING", Shelf.Tuning, new(0.95f, 0.25f, 0.22f), 0,
@@ -106,7 +106,6 @@ namespace Sahara
             Item Helper(string name, string joke, string model, string does, string[] training, double[] needs, params long[] prices) => new() { Needs = needs, Need = needs[0], Name = name, Joke = joke, Model = "Fun/" + model, Effects = new[] { does }, Training = training, Prices = prices, Price = prices[0] };
             Add("HELPERS", Shelf.Helpers, new(0.98f, 0.45f, 0.30f), 0,
                 Helper("Grandma Gerda", "She did not ask. She just started.", "Grandma", "Vacuums all by herself", new[] { "2,500 L/s", "12,000 L/s", "50,000 L/s" }, new[] { 0.4, 2, 15 }, 200000, 1800000, 18000000),
-                Helper("Rocco Raccoon", "Professional digger. Amateur thief.", "Raccoon", "Fills his box with finds", new[] { "every 80 s", "every 50 s", "every 30 s" }, new[] { 0.15, 0.8, 10 }, 50000, 350000, 15000000),
                 Helper("Sand Express", "Next-day delivery. Maybe.", "Camel", "Carries sand to the belt", new[] { "90,000 L a trip", "300,000 L a trip", "900,000 L a trip" }, new[] { 0.8, 5, 15 }, 500000, 6000000, 25000000),
                 Helper("Boomer", "Do not hug him.", "BoomCactus", "Runs his own quarry", new[] { "bang every 30 s", "big bang every 24 s", "HUGE every 18 s" }, new[] { 3.0, 10, 20 }, 5000000, 18000000, 25000000));
         }

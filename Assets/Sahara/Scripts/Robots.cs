@@ -85,7 +85,7 @@ namespace Sahara
             var tilt = Quaternion.Euler(-Mathf.Clamp(Mathf.Atan2(ahead - next.y, 0.6f) * Mathf.Rad2Deg, -40, 40), b.Yaw + Mathf.Sin(Time.time * 9 + b.Rethink) * 4, 0);
             b.T.rotation = Quaternion.Slerp(b.T.rotation, tilt, dt * 8);
 
-            game.Player.Earn(game.Sand.Dig(next, nuclear ? 2.2f : 1.4f, (nuclear ? Nuclear : Plain) * dt));
+            game.Player.EarnTeam(game.Sand.Dig(next, nuclear ? 2.2f : 1.4f, (nuclear ? Nuclear : Plain) * dt));
         }
 
         static bool OnBase(Vector3 p, float margin) => Mathf.Abs(p.x) < SandField.SlabX + margin && Mathf.Abs(p.z) < SandField.SlabZ + margin;

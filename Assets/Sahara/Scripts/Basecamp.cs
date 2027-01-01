@@ -11,6 +11,8 @@ namespace Sahara
         static readonly Vector3 GaragePos = new(-12.6f, Top, 9.5f), HqPos = new(2.4f, Top, 10.2f), TowerPos = new(12.2f, Top, 3.2f), KioskPos = new(7.6f, Top, -9.4f);
         static readonly Vector3 HopperPos = TowerPos + new Vector3(8, 0, 0);
         static readonly Vector3 DumpSpot = HopperPos + new Vector3(-0.2f, 0, -2.7f), CounterSpot = KioskPos + new Vector3(0, 0, -3f);
+        /// How close you have to be to sell, on foot and in a vehicle.
+        public const float SellWalk = 2.2f, SellRide = 5.5f;
         public static Vector3 SellPoint => DumpSpot;
         public static Vector3 BuyPoint => CounterSpot;
 
@@ -30,6 +32,8 @@ namespace Sahara
         public Museum Museum { get; private set; }
         public Casino Casino { get; private set; }
         public Machine Garaged(int i) => machines[i];
+        /// The truck has been bought and is standing outside.
+        public bool TruckReady => open[Machine.Truck] && !machines[Machine.Truck].InGarage;
         readonly Transform[] lumps = new Transform[14];
         Text nextText, progressText, rateText;
         double sold;
@@ -302,7 +306,7 @@ namespace Sahara
             var pos = p.transform.position;
 
             if (Casino.Interact(p, ref use)) { game.Hud.Prompt = Casino.Prompt; return; }
-            if (Flat(pos - DumpSpot) < (p.Ride ? 5.5f : 2.2f))
+            if (Flat((p.Ride ? p.Ride.transform.position : pos) - DumpSpot) < (p.Ride ? SellRide : SellWalk))       // the middle of the vehicle counts, the truck is long
             {
                 if (p.Load > 0)
                 {
@@ -323,19 +327,33 @@ namespace Sahara
             }
             if (p.Ride)
             {
+                // Whoever passes the truck with sand on board fills it up
+                var truck = machines[Machine.Truck];
+                if (prompt == null && TruckReady && p.Ride != truck && !p.Ride.InGarage && p.Load > 1 && truck.Beside(pos))
+                {
+                    if (!p.Wants || p.Load >= p.Capacity - 0.01f) p.Fill(truck);
+                    else prompt = $"Stop digging to load {truck.Info.Name}";
+                }
                 if (use) p.Leave();
                 game.Hud.Prompt = prompt;
                 return;
             }
 
             prompt ??= Museum.Interact(p, use);
-            prompt ??= game.Helpers.Interact(p, use);
             if (prompt == null)
                 for (int i = 0; i < machines.Length; i++)
                 {
                     var m = machines[i];
                     if (open[i] && m.Near(pos))
                     {
+                        if (i == Machine.Truck && m.Behind(pos))
+                        {
+                            // In front you get in, at the back you load
+                            string state = $"{m.Info.Name}: {m.Load:N0} / {m.Capacity:N0} L";
+                            prompt = p.Load > 0.5f ? $"{Keys.Tag(Act.Use)}  Load your sand     {state}" : $"{state}     Get in at the front";
+                            if (use && p.Load > 0.5f) { p.Fill(m); prompt = null; }
+                            break;
+                        }
                         if (m.Driver >= 0) { prompt = $"{m.Info.Name} is taken."; break; }
                         prompt = $"{Keys.Tag(Act.Use)}  Get into {m.Info.Name}";
                         if (use) { p.Board(m); prompt = null; }

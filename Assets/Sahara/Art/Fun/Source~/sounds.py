@@ -141,7 +141,6 @@ s=1.6; save('fuse',band(noise(s),2500,11000)*(.6+.4*band(noise(s),0,40)/np.std(b
 save('camel',voice([95,120,150,110,80],[UH,AH,OH,UH],1.3,.25,.5)*(1+.5*np.sin(TAU*17*t(1.3))),.6)
 save('camelbell',room(mix((0,bell(880,.5)),(.22,bell(932,.5)*.7)),.3,.2),.3)
 save('grandma',mix((0,voice([330,300],[UH],.10,.1)),(.16,voice([330,290],[UH],.10,.1)),(.36,voice([360,420,300],[EH,EE,UH],.42,.12))),.5)
-save('raccoon',mix(*[(.07*i,voice([700+90*(i%3),900],[EH,EE],.055,.2)*(1 if i<7 else .7)) for i in range(8)]),.42)
 save('boomer',mix((0,voice([190,260],[OH,AH],.18,.1)),(.22,voice([260,180],[AH,OH],.26,.1))),.5)
 
 # ---------------------------------------------------------------- vehicles and doors
@@ -210,4 +209,12 @@ for bar in range(12):
 for a,n,d in ((0,'A4',.66),(.66,'C5',.34),(1,'E5',1.6),(3,'D5',.66),(3.66,'C5',.34),(4,'B4',2),(7,'A4',.66),(7.66,'B4',.34),(8,'G4',1.6),(10,'E4',.66),(10.66,'G4',.34),(11,'B4',.8),(12,'C#5',1.66),(14,'E5',1.8),(32,'F5',.66),(32.66,'E5',.34),(33,'D5',1),(34,'C5',.66),(34.66,'A4',1.2),(36,'B4',.66),(36.66,'D5',.34),(37,'F5',1.5),(40,'E5',.66),(40.66,'D5',.34),(41,'B4',1),(42,'G4',1.6),(44,'E4',.66),(44.66,'G4',.34),(45,'C#5',.66),(45.66,'E5',.34),(46,'A5',1.6)):
     s=d*b+.12; x=t(s); M.append((a*b,band(saw(phase(hz(n)*(1+.006*np.sin(TAU*5.4*x)*np.minimum(1,x/.25))),9,1.2),150,2300)*np.minimum(1,x/.03)*np.minimum(1,(s-x)/.10)*.26))
 save('music_casino',looped(M,48*b),.6,True)
+# ---------------------------------------------------------------- the three odd tools: pogo stick, hammer, tuba
+s=.55; x=t(s); w=phase(np.interp(x,[0,.05,.55],[150,430,260])*(1+.16*np.sin(TAU*13*x)*np.exp(-x/.25))); save('boing',(np.sin(w)+.45*np.sin(2*w)+.25*np.sin(3.01*w))*env(s,.003,.22)+.4*band(noise(s),300,2500)*env(s,.001,.02),.6)
+s=.34; save('swing',band(noise(s),300,2600)*np.sin(np.pi*t(s)/s)**2.2*(.4+.6*np.sin(np.pi*t(s)/s)),.5)
+s=.9; save('bonk',mix((0,np.sin(phase(sweep(s,150,42,.5)))*env(s,.001,.35)*1.6+band(noise(s),120,1600)*env(s,.001,.05)*2.2),(.05,sq(520,1500,.17)*.9),(.24,sq(1350,560,.34)*.8)),.85)
+s=1.1; b=band(noise(s),30,800)*env(s,.002,.35); save('stomp',sat(b/np.std(b)*.4+1.8*np.sin(phase(sweep(s,125,32,.5)))*env(s,.002,.4),2.2)+.3*grains(s,400,700,5000,.01)*env(s,.1,.5)*3,.9)
+def tuba(a,b,s): x=t(s); f=np.interp(x,[0,.05,s*.7,s],[a*.82,a,a,b])*(1+.012*np.sin(TAU*6*x)); y=sat(band(saw(phase(f),18),40,1500)*(1+.25*np.sin(TAU*31*x)),2.6)+.7*np.sin(phase(f)); return y*np.minimum(1,x/.025)*np.minimum(1,(s-x)/.12)
+save('tuba1',room(tuba(58.3,55,.62),.5,.22,2200),.9); save('tuba2',room(tuba(77.8,73.4,.58),.5,.22,2200),.9); save('tuba3',room(mix((0,tuba(65.4,65.4,.22)),(.20,tuba(87.3,49,.45))),.5,.22,2200),.9)
+s=1.1; x=t(s); y=band(noise(s),120,900)*(1-x/s)+band(noise(s),700,4200)*np.sin(np.pi*x/s)**2*.8; save('gust',y*np.minimum(1,x/.08)*(1-x/s)**.7,.6)
 print(len(made),'sounds',round(sum(made.values())),'s'); bad=[n for n in made if made[n]<.03]; print('short',bad)

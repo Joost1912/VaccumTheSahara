@@ -18,7 +18,7 @@ namespace Sahara
             Ink = new(0.12f, 0.08f, 0.18f), Soft = new(0.45f, 0.40f, 0.48f), Bar = new(0.88f, 0.84f, 0.77f), Taupe = new(0.70f, 0.66f, 0.57f), Green = new(0.22f, 0.72f, 0.38f), PayBlue = new(0.24f, 0.26f, 1f);
 
         class Button { public RectTransform Area; public Image Face; public Color Normal, Hover; public Action Click; public bool Over; }
-        class Card { public Item Item; public Button Buy; public Text Label; public Transform Turn; public Camera Cam; public float Yaw, Swing; }
+        class Card { public Item Item; public Button Buy; public Text Label, Title; public Transform Turn; public Camera Cam; public float Yaw, Swing; }
 
         public bool Open { get; private set; }
         public int Selected { get; private set; }
@@ -118,6 +118,7 @@ namespace Sahara
 
         public void Hide()
         {
+            Baptize(true);
             game.Sfx.Ui("close", 0.6f);
             Open = false; ClosedFrame = Time.frameCount;
             screen.gameObject.SetActive(false); stage.gameObject.SetActive(false);
@@ -127,6 +128,7 @@ namespace Sahara
         /// Shows a shelf; its cards and 3D models are built fresh.
         public void Select(int index)
         {
+            Baptize(true);
             Selected = index;
             if (shelf) { shelf.gameObject.SetActive(false); Destroy(shelf.gameObject); }
             foreach (Transform t in stage) { t.gameObject.SetActive(false); Destroy(t.gameObject); }   // Destroy waits for the end of the frame
@@ -162,7 +164,12 @@ namespace Sahara
             raw.texture = Pose(card, c, slot, w - 38, art - 10);
             if (locked) raw.color = new(0.16f, 0.13f, 0.22f, 1);
 
-            Title(paper, item.Name, 35, Ink, TextAnchor.MiddleLeft, new(22, h - art - 76), new(w - 40, 52));
+            card.Title = Title(paper, item.Name, 35, Ink, TextAnchor.MiddleLeft, new(22, h - art - 76), new(w - 40, 52));
+            if (c.Shelf == Shelf.Helpers && item.Level > 0)
+            {
+                var b = Add(cardButtons, hud.Box(rim, new(14, 14), new(150, 42), Pill), Pill, PillHover, () => Christen(card));
+                Title(b.Area, "RENAME", 21, Palette.Cream, TextAnchor.MiddleCenter, new(6, 3), new(138, 36));
+            }
             float ty = h - art - 118;
             if (locked)
             {
@@ -200,16 +207,10 @@ namespace Sahara
             var m = Kit.Model(card.Turn, item.Model, Vector3.zero);
             void Extra(string id, Vector3 p, float s = 1) => Kit.Model(m, "Gear/" + id, p, default, s);
             if (c.Shelf == Shelf.Machines)
-                switch (item.Index)
-                {
-                    case 0: foreach (var a in new[] { -0.67f, 0.67f }) foreach (var b in new[] { -0.72f, 0.78f }) Extra("WheelS", new(a, 0.34f, b)); break;
-                    case 1: foreach (var a in new[] { -1f, 1f }) { Extra("WheelL", new(a * 1.02f, 0.62f, 0.42f)); Extra("WheelS", new(a * 0.82f, 0.44f, -1.45f), 1.3f); } Extra("Roller", new(0, 0.5f, 1.72f)); break;
-                    case 2: Extra("Drill", new(0, 0.92f, 1.6f)); break;
-                    case 3: Extra("UfoLights", Vector3.zero); break;
-                }
+                foreach (var (id, p, s) in Machine.All[item.Index].Fittings) Extra(id, p, s);
             else if (c.Shelf == Shelf.Helpers) Helpers.Dress(m, item.Index);
             else if (c.Shelf == Shelf.Robots && item.Index == 1) { Extra("Bob", new(0.95f, 0, -0.55f), 0.85f); Extra("Bob", new(-0.95f, 0, -0.55f), 0.85f); }
-            else if (item.Model == "Crew/Tool4") Kit.Crew(m, "Bag4", new(0, -0.035f, 0.42f), new(110, 0, 0)).localScale = new(0.8f, 1, 0.8f);
+            else if (item.Model == "Tools/Tool4") Kit.Model(m, "Tools/Bag4", new(0, -0.035f, 0.42f), new(110, 0, 0)).localScale = new(0.8f, 1, 0.8f);
 
             // Centre it and make everything the same size on the card.
             var rs = m.GetComponentsInChildren<Renderer>();
@@ -251,8 +252,47 @@ namespace Sahara
             return rt;
         }
 
+        void OnDestroy() { if (Keyboard.current != null) Keyboard.current.onTextInput -= Type; }
+
+        // ---------- helpers get the names you like ----------
+
+        Card naming;
+        string typed = "";
+
+        void Christen(Card card)
+        {
+            if (naming == card) { Baptize(true); return; }
+            Baptize(true);
+            naming = card; typed = "";
+            if (Keyboard.current != null) Keyboard.current.onTextInput += Type;
+            Say("Type a new name. ENTER keeps it, ESC leaves everything as it was."); game.Sfx.Ui("click");
+        }
+
+        /// Public so that the automated test can type, too.
+        public void Type(char c)
+        {
+            if (naming == null) return;
+            if (c == '\b') { if (typed.Length > 0) typed = typed.Substring(0, typed.Length - 1); }
+            else if (!char.IsControl(c) && typed.Length < Helpers.LongestName) typed += c;
+        }
+
+        /// Ends the typing. An empty name changes nothing.
+        public void Baptize(bool keep)
+        {
+            if (naming == null) return;
+            int who = naming.Item.Index; naming = null;
+            if (Keyboard.current != null) Keyboard.current.onTextInput -= Type;
+            string name = Net.Clean(typed, Helpers.LongestName);
+            if (!keep || name == "") { Say(""); return; }
+            game.Helpers.Name(who, name); game.Net.Rename(who, name);
+            game.Sfx.Ui("buy", 0.7f); Say($"From now on: {name}!");
+        }
+        /// Presses the rename button of a card, like a click would.
+        public void PressName(int i) => Christen(cards[i]);
+
         void Press(Card card)
         {
+            Baptize(true);
             var u = game.Upgrades; var p = game.Player; var i = card.Item;
             if (u.Owned(i))
             {
@@ -284,7 +324,7 @@ namespace Sahara
                 game.Hud.Toast($"GARAGE {i.Index + 1} IS OPEN!  {i.Name}: {i.Joke}");
                 return;
             }
-            Say(i.Prices == null || i.Level == 1 ? $"NEW: {i.Name}!  {i.Joke}" : $"{i.Name} is now level {i.Level}!");
+            Say(i.Prices == null || i.Level == 1 ? $"NEW: {i.Name}!  {i.Joke}" : $"{(i.Category.Shelf == Shelf.Helpers ? game.Helpers.Title(i.Index) : i.Name)} is now level {i.Level}!");
             if (Open) Select(Selected);
         }
 
@@ -303,6 +343,7 @@ namespace Sahara
             foreach (var c in cards)
             {
                 var i = c.Item;
+                if (i.Category.Shelf == Shelf.Helpers && i.Level > 0) c.Title.text = naming == c ? typed + (Time.unscaledTime % 1 < 0.5f ? "|" : " ") : game.Helpers.Title(i.Index);
                 string text; Color face;
                 if (u.Owned(i))
                 {
@@ -340,7 +381,13 @@ namespace Sahara
                     b.Over = over;
                     if (over && click) act = b.Click;
                 }
-            if (k != null && Time.frameCount > openedFrame)
+            if (naming != null && k != null)
+            {
+                // All keys belong to the name now
+                if (k.escapeKey.wasPressedThisFrame) Baptize(false);
+                else if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) Baptize(true);
+            }
+            else if (k != null && Time.frameCount > openedFrame)
             {
                 if (k.escapeKey.wasPressedThisFrame || Keys.Hit(Act.Use)) act = Hide;
                 int count = game.Upgrades.Categories.Count;

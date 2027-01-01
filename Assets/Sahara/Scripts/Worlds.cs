@@ -21,7 +21,8 @@ namespace Sahara
         public List<int> Tools = new(), Finds = new();
         public List<string> Team = new();
         public float[] Tanks = new float[Machine.All.Length];
-        public List<int> Pockets = new(), Museum = new(), Flat = new(), Stash = new();     // finds carried, on display, mountains that went flat, the raccoon's box
+        public List<int> Pockets = new(), Museum = new(), Flat = new(), Stash = new();     // finds carried, on display, mountains that went flat; Stash is only in old files (the raccoon's box)
+        public List<string> HelperNames = new();        // what the players call their helpers; empty = the name they came with
         public bool Free;                       // a test world: the shop sells everything without progress
         public bool Casino;                     // somebody has found the secret door
         public long Owed;                       // the wheel was still turning when the game was saved
