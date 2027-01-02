@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Sahara
 {
-    public enum Shelf { Tools, Machines, Tuning, Sales, Bags, Boots, Robots, Helpers }
+    public enum Shelf { Tools, Machines, Tuning, Sales, Bags, Boots, Robots, Helpers, Turret }
 
     public class Item
     {
@@ -45,6 +45,8 @@ namespace Sahara
         public float DriveSpeed { get; private set; } = 1;
         public float TankSize { get; private set; } = 1;
         public float Suction { get; private set; } = 1;
+        /// The turret on the buggy, 0 = none yet.
+        public int Turret { get; private set; }
         public int Robots { get; private set; }
         public bool NuclearRobots { get; private set; }
 
@@ -108,6 +110,13 @@ namespace Sahara
                 Helper("Grandma Gerda", "She did not ask. She just started.", "Grandma", "Vacuums all by herself", new[] { "2,500 L/s", "12,000 L/s", "50,000 L/s" }, new[] { 0.4, 2, 15 }, 200000, 1800000, 18000000),
                 Helper("Sand Express", "Next-day delivery. Maybe.", "Camel", "Carries sand to the belt", new[] { "90,000 L a trip", "300,000 L a trip", "900,000 L a trip" }, new[] { 0.8, 5, 15 }, 500000, 6000000, 25000000),
                 Helper("Boomer", "Do not hug him.", "BoomCactus", "Runs his own quarry", new[] { "bang every 30 s", "big bang every 24 s", "HUGE every 18 s" }, new[] { 3.0, 10, 20 }, 5000000, 18000000, 25000000));
+            var guns = new Item[Machine.Guns.Length - 1];
+            for (int i = 0; i < guns.Length; i++)
+            {
+                var gun = Machine.Guns[i + 1];
+                guns[i] = New(gun.Name, gun.Joke, gun.Price, gun.Need, "Gear/Turret", i == 0 ? $"A turret for {Machine.All[0].Name}" : "Fits on the same turret", "One drives, one sucks", $"Sucks {gun.Rate:N0} L per second", $"Tank {gun.Tank:N0} L, reach {gun.Reach:0} m");
+            }
+            Add("BUGGY TURRET", Shelf.Turret, new(0.62f, 0.85f, 0.20f), 0, guns);
         }
 
         public int HelperLevel(int i) => Find(Shelf.Helpers).Items[i].Level;
@@ -149,6 +158,7 @@ namespace Sahara
             if (c.Shelf == Shelf.Helpers) return null;
             int at = System.Array.IndexOf(c.Items, i);
             if (at > 0) return c.Items[at - 1];
+            if (c.Shelf == Shelf.Turret) return Find(Shelf.Machines).Items[Machine.Buggy];
             return c.Personal && c.Rarity > 1 ? Categories[c.Rarity - 2].Items[2] : null;
         }
 
@@ -196,6 +206,7 @@ namespace Sahara
                 case Shelf.Bags: BagSize = Bags[n + 1]; break;
                 case Shelf.Boots: WalkSpeed = Walks[n + 1]; if (n == 2) Jump = 1.75f; break;
                 case Shelf.Robots: Robots = n == 0 ? 1 : 3; NuclearRobots = n == 2; break;
+                case Shelf.Turret: Turret = n + 1; break;
             }
         }
 

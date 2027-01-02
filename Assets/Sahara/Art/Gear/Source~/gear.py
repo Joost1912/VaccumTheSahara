@@ -89,6 +89,35 @@ cyl((0,.66,-1.42),(0,.66,-1.46),.20,.20,'dark',.01); [box((math.cos(k*1.257)*.10
 cyl((-.16,1.34,-.78),(.16,1.34,-.78),.075,.075,'paint',.03,24); cyl((.16,1.34,-.78),(.22,1.34,-.78),.03,.03,'steel',.005,14); T('NITRO',(0,1.34,-.857),.072,'signwhite',.004); tube([(.22,1.34,-.78),(.30,1.20,-.90),(.14,1.10,-1.02)],.012,'dark',res=8)
 tube([(-.44,1.02,-1.36),(-.46,1.8,-1.42),(-.46,2.42,-1.50)],.011,'dark',res=8); grid(lambda u,v:(-.46+.03*math.sin(u*6.3),2.24+.17*v,-1.49-.26*u),12,6,'orange',.008); done('Buggy',UV,35)
 
+# --- the sand turret on its roof. Turret: the tub, it turns left and right. TurretGun1-3: tip up and down around the origin. TurretTank: stays on the back.
+lathe([(0,.0),(.52,.0),(.56,.05),(.46,.06),(0,.06)],'dark',res=48); lathe([(0,.06),(.56,.06),(.66,.12),(.67,.46),(.71,.50),(.71,.56),(.61,.56),(.59,.48),(.58,.14),(0,.12)],'plaster',res=56); ring((0,.53,0),.665,.045,'orange',res=56)
+for k in range(12):
+    a=(k+.5)*math.tau/12; ell((math.cos(a)*.668,.20,math.sin(a)*.668),(.035,.035,.035),'steel',F0,8,6)
+for s in (-1,1):
+    box((s*.17,.66,.70),(.06,.36,.14),'dark',.02); cyl((s*.13,.80,.72),(s*.235,.80,.72),.065,.065,'steel',.008,20); box((s*.34,.34,.58),(.15,.20,.03),'orange',.01,(0,s*30,0)); box((s*.655,.32,0),(.05,.17,.66),'orange',.012); T('SAND TURRET',(s*.684,.32,0),.088,'signwhite',.006,(0,s*90,0))
+box((0,.56,.66),(.44,.08,.20),'dark',.02); tube([(-.42,.56,-.44),(-.40,1.02,-.56),(.40,1.02,-.56),(.42,.56,-.44)],.028,'dark'); box((0,.95,-.56),(.56,.24,.07),'orangedark',.03); done('Turret',UV,35)
+def grips(y=0,z=-.04):
+    for s in (-1,1): tube([(s*.12,y,z+.06),(s*.27,y,z+.02)],.020,'steel',smooth=False); tube([(s*.27,y-.10,z),(s*.27,y+.10,z+.03)],.032,'black',smooth=False)
+# 1: somebody's vacuum cleaner with a very long pipe
+cyl((0,0,-.16),(0,0,.34),.125,.125,'orange',.03,32); [ring((0,0,z),.128,.012,'dark','z',1,32) for z in (-.08,.24)]; cyl((0,0,-.20),(0,0,-.15),.085,.11,'dark',.01,28); cyl((0,0,.34),(0,0,.44),.105,.075,'dark',.01,28); cyl((0,0,.42),(0,0,1.02),.062,.062,'chrome',.006,24); ring((0,0,.72),.066,.014,'orange','z',1,24); lathe([(.062,0),(.075,.06),(.17,.20),(.19,.24),(.17,.24),(.06,.08),(0,.06)],'dark',(0,0,1.0),(90,0,0),36)
+tube([(0,-.12,.05),(0,-.30,.02),(.10,-.40,-.10)],.045,'tyre'); box((0,.135,.08),(.05,.03,.20),'dark',.01); grips(); done('TurretGun1',UV,35)
+# 2: two of them, and a proper motor
+box((0,0,.06),(.34,.25,.50),'plaster',.05); box((0,.13,.06),(.20,.05,.42),'orange',.02); [box((0,.16,-.08+.07*k),(.16,.02,.03),'dark',.004) for k in range(5)]
+for s in (-1,1): cyl((s*.13,0,.28),(s*.13,0,.40),.115,.095,'dark',.012,28); cyl((s*.13,0,.38),(s*.13,0,1.10),.080,.080,'steel',.006,28); [ring((s*.13,0,z),.084,.014,'orange','z',1,28) for z in (.52,.66,.80)]; lathe([(.08,0),(.09,.05),(.155,.20),(.17,.24),(.15,.24),(.07,.07),(0,.05)],'dark',(s*.13,0,1.08),(90,0,0),32); tube([(s*.10,-.10,0),(s*.16,-.32,-.02),(s*.12,-.42,-.12)],.042,'tyre')
+box((0,0,.90),(.16,.06,.10),'dark',.01); grips(); done('TurretGun2',UV,35)
+# 3: a horn that swallows dunes
+cyl((0,0,-.18),(0,0,.34),.19,.19,'plaster',.04,40); [ring((0,0,z),.195,.018,'orange','z',1,40) for z in (-.08,.24)]; cyl((0,0,-.22),(0,0,-.17),.12,.16,'dark',.01,32)
+lathe([(.15,.30),(.13,.50),(.15,.72),(.22,.94),(.34,1.16),(.50,1.34),(.545,1.38),(.53,1.41),(.47,1.37),(.30,1.20),(.18,.98),(.09,.74),(0,.70)],'plaster',F0,(90,0,0),56); ring((0,0,1.385),.525,.032,'orange','z',1,56); lathe([(.462,1.372),(.295,1.205),(.172,.98),(0,.80)],'dark',(0,0,.006),(90,0,0),48); ell((0,0,.96),(.24,.24,.08),'glowblue')
+for z,r in ((.46,.155),(.62,.160),(.80,.195)): ring((0,0,z),r+.03,.026,'glowblue','z',1,40)
+for k in range(4):
+    a=k*math.tau/4+.785; tube([(math.cos(a)*.18,math.sin(a)*.18,.30),(math.cos(a)*.25,math.sin(a)*.25,.62),(math.cos(a)*.37,math.sin(a)*.37,1.12)],.018,'steel')
+for s in (-1,1): tube([(s*.12,-.14,0),(s*.20,-.34,-.02),(s*.14,-.44,-.14)],.050,'tyre')
+grips(); done('TurretGun3',UV,35)
+# the glass drum lies across the engine, the sand inside is the heap of the vehicle
+cyl((-.40,1.70,-1.16),(.40,1.70,-1.16),.33,.33,'carglass' if 'carglass' in COL else 'glass',.01,44); [cyl((s*.38,1.70,-1.16),(s*.46,1.70,-1.16),.355,.34,'orange',.02,44) for s in (-1,1)]; [ring((x,1.70,-1.16),.335,.014,'dark','x',1,44) for x in (-.13,.13)]
+for s in (-1,1): tube([(s*.36,1.40,-1.16),(s*.42,1.16,-1.12),(s*.40,1.00,-1.06)],.030,'dark'); box((s*.42,1.40,-1.16),(.07,.10,.42),'dark',.02)
+tube([(0,2.02,-1.10),(0,2.18,-1.00),(0,2.16,-.74),(0,2.14,-.60)],.055,'tyre'); ring((0,2.02,-1.12),.07,.018,'orange'); done('TurretTank',UV,35)
+
 # --- 2 the harvester (rollers are separate)
 box((0,.70,-.25),(1.06,.34,3.0),'dark',.06); plate([(1.28,.86),(1.34,1.02),(1.24,1.16),(-.36,1.16),(-.36,.80),(1.0,.80)],1.44,'plaster',.05); plate([(-.30,.80),(-.30,1.36),(-1.96,1.36),(-1.96,1.02),(-1.70,.80)],1.34,'plaster',.05)
 for s in (-1,1):
@@ -230,6 +259,7 @@ if '--shots' in sys.argv:
         fig(X-4.6,yaw,('Harvester',F0,1),('Roller',(0,.5,1.72),1),*[('WheelL',(s*1.02,.62,.42),1) for s in (-1,1)],*[('WheelB',(s*.86,.44,-1.45),1.048) for s in (-1,1)])
         fig(X-9.6,yaw,('Truck',F0,1),*[('WheelT',(s*.92,.46,z),1) for s in (-1,1) for z in (1.42,-.62,-1.62)]); fig(X-14.4,yaw,('Ufo',F0,1),('UfoLights',F0,1),*[('Fan',(a*.92,.72,b*.92),1) for a in (-1,1) for b in (-1,1)])
     cars(X,-32); cars(X-60,148)
+    for k in (1,2,3): x=34.2+(2-k)*-4.0+4.0; fig(x,-35,('Buggy',F0,1),*[('WheelB',(q*.81,.42,z),1) for q in (-1,1) for z in (1.10,-1.02)],('Turret',(0,2.10,-.25),1),('TurretGun%d'%k,(0,2.90,.47),1),('TurretTank',F0,1))
     P2=['Turbo','BigTank','Nozzles','Jar','Hourglass','Moon','Tape','Pockets','MagicBag','FlipFlops','Espresso','SpringBoots','Bob','NuclearBob','Door']
     for i,n in enumerate(P2): put(n,(-50-(i%8)*1.35,(1.6 if i<8 else 0)+(.9 if n=='Door' else 0),0),1 if n!='Door' else .35,-30 if n!='Door' else 180)
     sc=bpy.context.scene; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.45,.55,.7,1); w.node_tree.nodes['Background'].inputs[1].default_value=.8
@@ -239,4 +269,5 @@ if '--shots' in sys.argv:
     cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); bpy.context.collection.objects.link(co); sc.camera=co; sc.render.engine='BLENDER_EEVEE'; sc.view_settings.view_transform='Standard'
     def shot(n,p,t,lens,w,h):
         co.location=B(p); co.rotation_euler=(B(t)-B(p)).to_track_quat('-Z','Y').to_euler(); cam.lens=lens; sc.render.resolution_x=w; sc.render.resolution_y=h; sc.render.filepath=OUT+'/'+n; bpy.ops.render.render(write_still=True)
+    shot('g_turret.png',(38.4,3.6,11.5),(38.4,1.75,0),35,1800,760)
     shot('g_c1.png',(X-1.9,2.0,6.6),(X-1.9,1.05,0),32,1500,850); shot('g_c2.png',(X-11.6,2.4,7.6),(X-11.6,1.1,0),32,1500,850); shot('g_back.png',(X-67,4,15),(X-67,1.1,0),32,1800,620)

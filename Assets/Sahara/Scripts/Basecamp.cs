@@ -308,7 +308,8 @@ namespace Sahara
             if (Casino.Interact(p, ref use)) { game.Hud.Prompt = Casino.Prompt; return; }
             if (Flat((p.Ride ? p.Ride.transform.position : pos) - DumpSpot) < (p.Ride ? SellRide : SellWalk))       // the middle of the vehicle counts, the truck is long
             {
-                if (p.Load > 0)
+                if (p.Gunning && p.Lap <= 0) prompt = p.Load > 0 ? p.Ride.Driver >= 0 ? "SELLING SAND..." : $"{Keys.Tag(Act.Jump)}  Back to the wheel to sell" : null;
+                else if (p.Load + p.Lap > 0)
                 {
                     // Any load is gone in about two seconds.
                     float gone = p.Unload(Mathf.Max(p.Capacity * 0.5f * Time.deltaTime, 0.5f)); sold += gone; game.Net.Sold(gone);
@@ -329,7 +330,7 @@ namespace Sahara
             {
                 // Whoever passes the truck with sand on board fills it up
                 var truck = machines[Machine.Truck];
-                if (prompt == null && TruckReady && p.Ride != truck && !p.Ride.InGarage && p.Load > 1 && truck.Beside(pos))
+                if (prompt == null && TruckReady && !p.Gunning && p.Ride != truck && !p.Ride.InGarage && p.Load > 1 && truck.Beside(pos))
                 {
                     if (!p.Wants || p.Load >= p.Capacity - 0.01f) p.Fill(truck);
                     else prompt = $"Stop digging to load {truck.Info.Name}";
@@ -354,6 +355,12 @@ namespace Sahara
                             if (use && p.Load > 0.5f) { p.Fill(m); prompt = null; }
                             break;
                         }
+                        if (m.Driver >= 0 && m.Armed && m.Gunner < 0)
+                        {
+                            prompt = $"{Keys.Tag(Act.Use)}  Climb onto the turret of {m.Info.Name}";
+                            if (use) { p.Board(m, true); prompt = null; }
+                            break;
+                        }
                         if (m.Driver >= 0) { prompt = $"{m.Info.Name} is taken."; break; }
                         prompt = $"{Keys.Tag(Act.Use)}  Get into {m.Info.Name}";
                         if (use) { p.Board(m); prompt = null; }
@@ -361,7 +368,7 @@ namespace Sahara
                     }
                     if (Mathf.Abs(pos.x - (GaragePos.x - 6 + i * 4)) > 1.9f || pos.z < 2.5f || pos.z > 13) continue;
                     if (!open[i]) prompt = $"GARAGE {i + 1} IS LOCKED.  Buy it at UPGRADES for {Upgrades.Short(m.Info.Price)}";
-                    else if (m.Driver >= 0) prompt = $"Somebody is out with {m.Info.Name}.";
+                    else if (m.Busy) prompt = $"Somebody is out with {m.Info.Name}.";
                     else if (m.AwayFromHome)
                     {
                         prompt = $"{Keys.Tag(Act.Use)}  Whistle for {m.Info.Name}";

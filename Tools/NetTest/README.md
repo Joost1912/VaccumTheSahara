@@ -1,7 +1,7 @@
 # Mehrspieler-Test
 
 Startet drei echte Spiele auf einem Rechner (Host, Gast, Nachzügler) und vergleicht, ob alle dasselbe sehen: Sand, Geld, Käufe,
-Fahrzeuge, LKW beladen, Helfer umbenennen, Funde, Museum, Berge, Roulette, Finale, Verlassen und Wiederkommen.
+Fahrzeuge, LKW beladen, Buggy zu zweit (Fahrer und Geschütz), Statistik, Helfer umbenennen, Funde, Museum, Berge, Roulette, Finale, Verlassen und Wiederkommen.
 
 **Nur in einer Kopie des Projekts ausführen:** Der Test löscht alle Welten des Spiels, das er startet.
 

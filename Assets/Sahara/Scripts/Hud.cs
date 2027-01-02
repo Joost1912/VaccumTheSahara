@@ -102,7 +102,7 @@ namespace Sahara
             if (!game.Playing) return;
             var p = game.Player;
             tool.text = p.GearName.ToUpperInvariant();
-            load.text = $"{p.Load:N0} / {p.Capacity:N0} L of sand";
+            load.text = $"{p.Load:N0} / {p.Capacity:N0} L of sand{(p.Lap > 1 ? $"  +{p.Lap:N0} in your bag" : "")}";
             fill.sizeDelta = new Vector2(Mathf.Max(0, 376 * p.Fullness), 20);
             fill.gameObject.SetActive(p.Fullness > 0.03f);
             fillImage.color = p.Fullness > 0.98f && Time.time % 0.4f < 0.2f ? Palette.Red : Palette.Yellow;
@@ -125,8 +125,8 @@ namespace Sahara
             float yaw = p.CameraYaw;
             for (int i = 0; i < ticks.Length; i++) Place(ticks[i], i * 10, yaw, -24);
             // With sand on you the compass leads to the conveyor, otherwise to the upgrades.
-            var to = (p.Load > 0 ? Basecamp.SellPoint : Basecamp.BuyPoint) - p.transform.position;
-            baseIcon.text = p.Load > 0 ? "SELL" : "BASE";
+            var to = (p.Load + p.Lap > 0 ? Basecamp.SellPoint : Basecamp.BuyPoint) - p.transform.position;
+            baseIcon.text = p.Load + p.Lap > 0 ? "SELL" : "BASE";
             float dist = new Vector2(to.x, to.z).magnitude;
             Place(baseMarker, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, yaw, -88, true);
             baseDistance.text = $"{dist:0} m";

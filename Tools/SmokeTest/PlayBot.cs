@@ -45,7 +45,7 @@ public static class PlayBot {
       else for(int guard=0;guard<40;guard++){
         // whatever pays back fastest, one step per shelf, like the shop allows it
         Item pick=null; double best=0; float d=Home(pos), now=Best(d).v*Price();
-        foreach(var i in items){ if(got.Contains(i)||i.Price>money||Pct()<i.Need) continue; var b=shop.Before(i); if(b!=null&&!got.Contains(b)) continue;
+        foreach(var i in items){ if(got.Contains(i)||i.Price>money||Pct()<i.Need) continue; if(i.Category.Shelf==Shelf.Turret) continue; /* takes two, the bot is alone */ var b=shop.Before(i); if(b!=null&&!got.Contains(b)) continue;
           double gain; if(i.Prices!=null) gain=now*0.12; else if(i.Category.Shelf==Shelf.Robots) gain=now*0.05; else { got.Add(i); gain=Best(d).v*Price()-now; got.Remove(i); if(i.Category.Shelf is Shelf.Tools or Shelf.Machines or Shelf.Tuning) gain=Math.Max(gain,now*0.04); }
           gain/=i.Price; if(gain>best){ best=gain; pick=i; } }
         if(pick==null) break; money-=pick.Price; Take(pick); }

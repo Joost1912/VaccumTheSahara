@@ -169,7 +169,7 @@ namespace Sahara
             landed = forced >= 0 ? Array.IndexOf(Order, forced) : UnityEngine.Random.Range(0, Order.Length);
             stake = Bet; staked = Choice; player = null;
             game.Net.Spin(landed, staked, stake);
-            game.Player.AddMoney(-stake);
+            game.Player.AddMoney(-stake); game.World.Mine.Staked += stake;
             // If somebody closes the game now, the result still counts.
             game.World.Owed = ColorOf(Order[landed]) == staked ? stake * Pays(staked) : 0;
             Spinning = true; clock = 0; ticks = 0;
@@ -233,7 +233,7 @@ namespace Sahara
             game.World.Owed = 0;
             if (win > 0)
             {
-                game.Player.AddMoney(win); cheer = Time.time + 3;
+                game.Player.AddMoney(win); game.World.Mine.Won += win; cheer = Time.time + 3;
                 game.Sfx.At(staked == Field.Green ? "jackpot" : "win", table.position, 1, 1, 30);
                 Say(staked == Field.Green ? $"{number} {name}!!!  JACKPOT!  You win {Upgrades.Short(win)}!" : $"{number} {name}!  You win {Upgrades.Short(win)}!");
                 Stack(win, staked);

@@ -23,6 +23,7 @@ namespace Sahara
         public BirdView Bird { get; private set; }
         public EmoteWheel Wheel { get; private set; }
         public Net Net { get; private set; }
+        public Scoreboard Board { get; private set; }
         /// Something other than the player has the keys right now, or had them until this very frame.
         public bool Busy => Menu.Open || Main.Open || Finale.Running || Bird.Running || Base.Casino.Playing
             || Menu.ClosedFrame == Time.frameCount || Main.ClosedFrame == Time.frameCount || Bird.ClosedFrame == Time.frameCount || Base.Casino.ClosedFrame == Time.frameCount;
@@ -85,13 +86,14 @@ namespace Sahara
             Bird = Child<BirdView>("Bird view"); Bird.Build(this, Hud);
             Wheel = Child<EmoteWheel>("Emotes"); Wheel.Build(this, Hud);
             Hud.Visible = false;
+            Board = Child<Scoreboard>("Scoreboard"); Board.Build(this, Hud);
             Main = Child<MainMenu>("Main menu"); Main.Build(this);
         }
 
         /// Leaves the main menu. The desert is still untouched at this point, so a saved one is laid over it.
         public void Begin(World w)
         {
-            World = w; Upgrades.Free = w.Free; long owed = 0;
+            World = w; w.Mine ??= new(); Upgrades.Free = w.Free; long owed = 0;
             if (w.Saved)
             {
                 Sand.Import(w.Sand); w.Sand = null; Mountains.Restore(w.Flat); Scenery.Tidy();
@@ -100,7 +102,7 @@ namespace Sahara
                 Player.Restore(w);
                 Base.Museum.Restore(w.Museum);
                 if (back > 0) Player.AddMoney(back);
-                if (w.Owed > 0) { Player.AddMoney(w.Owed); w.Owed = 0; }
+                if (w.Owed > 0) { Player.AddMoney(w.Owed); w.Mine.Won += w.Owed; w.Owed = 0; }
                 Finds.Restore(w.Finds);
                 Base.Sold = w.Sold;
                 for (int i = 0; i < Mathf.Min(Machine.All.Length, w.Tanks.Length); i++) Base.Garaged(i).Load = Mathf.Clamp(w.Tanks[i], 0, Base.Garaged(i).Capacity);

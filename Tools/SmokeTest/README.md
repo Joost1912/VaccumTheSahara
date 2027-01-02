@@ -4,6 +4,7 @@ Automatic test for Vacuum the Sahara. Never run it inside this project: it delet
 3. SMOKE_PART=menu|game bash run.sh (use two copies to run both at once). sheet.ps1 makes contact sheets from Shots/.
    A fresh copy also needs Standalone: STEAMWORKS_NET under scriptingDefineSymbols in ProjectSettings.asset, and Unity Hub must be open (licence).
    SMOKE_PART=old only loads a world with id altewueste01.
+SMOKE_PART=turret checks the turret of the buggy, the board on TAB and that its numbers are saved (about a minute).
 SMOKE_PART=pic checks the giant picture, the pixel mapping and the finale.
 PlayBot.cs + bot.sh <copy>: plays the whole game without graphics and prints the hours (BOT_SKILL=0.8, BOT_FUSS=6 is a normal player).
 Play time is tuned in Assets/Sahara/Scripts/Terrain.cs (DuneHeight, FlatDunes, HighDunes).

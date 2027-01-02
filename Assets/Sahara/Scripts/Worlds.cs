@@ -28,6 +28,7 @@ namespace Sahara
         public long Owed;                       // the wheel was still turning when the game was saved
         public bool Done;                       // the finale has been seen
         public List<Guest> Guests = new();      // what friends left here the last time they helped
+        public Tally Mine = new();              // what the owner of this world has done
         [NonSerialized] public short[] Sand;    // only right after Worlds.Load
         [NonSerialized] public bool Saved;      // exists as a file
     }
@@ -40,6 +41,27 @@ namespace Sahara
         public int Tier;
         public float Load;
         public List<int> Tools = new(), Pockets = new();
+        public Tally Tally = new();
+    }
+
+    /// What one player has done in this world, for the board on TAB. Older worlds start counting at zero.
+    [Serializable]
+    public class Tally
+    {
+        public double Dug;                      // litres of sand
+        public long Earned;                     // dollars for sand, brought to the conveyor in person
+        public long Staked, Won;                // roulette
+        public long Luck => Won - Staked;
+        public bool Empty => Dug < 1 && Earned == 0 && Staked == 0;
+
+        public void Write(Packet p) { p.Write(Dug); p.Write(Earned); p.Write(Staked); p.Write(Won); }
+        /// Comes from another computer, so nothing is taken for granted.
+        public static Tally Read(BinaryReader r)
+        {
+            double dug = r.ReadDouble(); long Sum() => Math.Max(0, Math.Min(PlayerController.MostMoney, r.ReadInt64()));
+            if (double.IsNaN(dug) || double.IsInfinity(dug)) throw new InvalidDataException("Strange number");
+            return new Tally { Dug = Math.Max(0, Math.Min(1e13, dug)), Earned = Sum(), Staked = Sum(), Won = Sum() };
+        }
     }
 
     /// The save files: one per world, plus the previous version as a safety net.

@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Sahara
 {
-    public enum Act { Forward, Back, Left, Right, Sprint, Jump, Down, Use, View, Emote, Map }
+    public enum Act { Forward, Back, Left, Right, Sprint, Jump, Down, Use, View, Emote, Map, Score }
 
     /// Which key does what. The player can change all of them in the settings.
     public static class Keys
@@ -13,6 +13,7 @@ namespace Sahara
             (Act.Forward, "Vorwärts", Key.W), (Act.Back, "Rückwärts", Key.S), (Act.Left, "Links", Key.A), (Act.Right, "Rechts", Key.D),
             (Act.Sprint, "Rennen / Turbo", Key.LeftShift), (Act.Jump, "Springen / Steigen", Key.Space), (Act.Down, "Sinken (UFO)", Key.C),
             (Act.Use, "Benutzen", Key.E), (Act.View, "Kamera wechseln", Key.V), (Act.Emote, "Emotes (halten)", Key.B), (Act.Map, "Wüste von oben", Key.P),
+            (Act.Score, "Statistik (halten)", Key.Tab),
         };
         static Key[] bound;
         static string Save(Act a) => "sahara.key." + a;

@@ -9,7 +9,12 @@ namespace Sahara
         public int Tier { get; private set; }
         public Machine Ride { get; private set; }
         /// Sitting in something that carries sand. In the buggy you keep your own bag on your lap.
-        bool Hauls => Ride && Ride.Info.Tank > 0;
+        bool Hauls => Ride && Ride.Capacity > 0;
+        /// At the turret of the buggy. Somebody else drives, or nobody does.
+        public bool Gunning { get; private set; }
+        public bool Drives(Machine m) => Ride == m && !Gunning;
+        /// What is in the own bag while sitting in a buggy that has a tank. The conveyor takes that, too.
+        public float Lap => Hauls && Ride.Index == Machine.Buggy ? load : 0;
         public float Load => Hauls ? Ride.Load : load;
         public long Money { get; private set; }
 
@@ -24,7 +29,7 @@ namespace Sahara
         public ToolInfo Tool => Tools.All[Tier];
         public float Capacity => Hauls ? Ride.Capacity : Tool.Bag * game.Upgrades.BagSize;
         public float Fullness => Load / Capacity;
-        public string GearName => Ride ? Ride.Info.Name : Tool.Name;
+        public string GearName => Gunning ? Ride.Gun.Name : Ride ? Ride.Info.Name : Tool.Name;
         public bool Owns(int tier) => owned[tier];
         public float CameraYaw => yaw;
 
@@ -48,6 +53,8 @@ namespace Sahara
         float fall, yaw, pitch = 16, nextScoop, emitDebt, moneyFraction, nextFullHint, pourUntil, nextDribble;
         bool grounded, working;
         Vector3 aim;
+        public Vector3 Aim => aim;
+        public bool Working => working;
 
         // Lets an automated test drive the player without a keyboard.
         public bool TestMode, TestUnlocked;      // TestUnlocked: read real keys although the test cannot catch the cursor
@@ -131,7 +138,7 @@ namespace Sahara
         public Look Describe() => new()
         {
             At = transform.position, Velocity = Ride ? Vector3.zero : planar + Vector3.up * (grounded ? 0 : fall), Aim = aim, Yaw = transform.eulerAngles.y, Fullness = load / (Tool.Bag * game.Upgrades.BagSize),
-            Hand = Holding >= 0 ? Tools.FindBase + Holding : Tier, Ride = Ride ? Ride.Index : -1, Grounded = grounded, Working = working && !Ride, Pouring = Time.time < pourUntil, Emoting = Emoting
+            Hand = Holding >= 0 ? Tools.FindBase + Holding : Tier, Ride = Ride ? Ride.Index : -1, Grounded = grounded, Working = working && (!Ride || Gunning), Gunning = Gunning, Pouring = Time.time < pourUntil, Emoting = Emoting
         };
 
         public void Shake(float power, Vector3 from) => shake = Mathf.Max(shake, power * Mathf.Clamp01(1.2f - Vector3.Distance(from, transform.position) / 90));
@@ -162,8 +169,9 @@ namespace Sahara
             ReadInput(out var move, out var sprint, out var jump, out var work, out var use, out var up, out var down);
             if (Ride)
             {
-                Driving(move, sprint, up, down, work);
-                game.Base.Interact(this, use);
+                if (jump && Ride.Armed) SwapSeat();
+                if (Gunning) Shoot(work); else Driving(move, sprint, up, down, work);
+                if (Ride) game.Base.Interact(this, use);
                 return;
             }
             Emotes(move, jump, work);
@@ -358,7 +366,7 @@ namespace Sahara
                 if (got > 0) { Bump(0.8f); body.Scoop(); arms.Scoop(); game.Sfx.Play("scoop", 0.75f, 1, 0.12f); if (behind) Puff(aim, 2); }
             }
 
-            load = Mathf.Min(Capacity, load + got);
+            load = Mathf.Min(Capacity, load + got); Count(got);
             if (got > 0) Stream(aim, Nozzle, Tool.Motor ? 160 * Time.deltaTime : 14);
             if (working && Tool.Motor) game.Sfx.Motor(Tier, Fullness);
         }
@@ -420,7 +428,7 @@ namespace Sahara
             if (room < 0.01f) return;
             float got = game.Sand.Dig(at, radius, Mathf.Min(litres, room));
             if (got <= 0) return;
-            load += got; Stream(at, Nozzle, loud ? 45 : 12, radius * 0.5f); if (loud) game.Sfx.Play("scoop", 0.5f, 0.8f, 0.1f);
+            load += got; Count(got); Stream(at, Nozzle, loud ? 45 : 12, radius * 0.5f); if (loud) game.Sfx.Play("scoop", 0.5f, 0.8f, 0.1f);
         }
 
         /// Around the conveyor you can sell, but not dig: otherwise nobody would ever leave it again.
@@ -489,7 +497,7 @@ namespace Sahara
                 game.Hud.Toast(game.Base.TruckReady ? $"TANK FULL! Off to {Machine.All[Machine.Truck].Name} or to the conveyor." : "TANK FULL! Park it on the yellow pad by the conveyor.");
                 game.Sfx.Play("full", 0.6f);
             }
-            float got = Ride.Drive(move, boost, up, down, work, yaw);
+            float got = Ride.Drive(move, boost, up, down, work, yaw); Count(got);
             // In first person the view turns together with the machine.
             if (!behind && !Ride.Flies) yaw += Mathf.DeltaAngle(rideYaw, Ride.Heading);
             rideYaw = Ride.Heading;
@@ -497,6 +505,51 @@ namespace Sahara
             if (!Ride.Flies && !TestMode && Time.time - lastLook > 0.9f && Ride.Speed > 1.5f) yaw = Mathf.LerpAngle(yaw, Ride.Heading, 2.2f * Time.deltaTime);
             planar = Vector3.zero; working = got > 0;
             game.Sfx.Engine(Ride.Index, Ride.Speed / Ride.Info.Speed, got > 0, boost && Ride.Index == 0 && Ride.Speed > 4);
+        }
+
+        /// For the board on TAB: sand this player has dug up, no matter with what.
+        void Count(float litres) => game.World.Mine.Dug += litres;
+
+        // ---------- the turret of the buggy ----------
+
+        float tray, nextTray;       // sucked up, but not reported to whoever owns the tank yet
+
+        /// The gunner digs wherever the barrel points, no matter where the driver goes.
+        void Shoot(bool held)
+        {
+            if (!Ride.Armed || Ride.Gunner != game.Net.Me) { Leave(true); game.Hud.Toast("Too slow! Somebody else is already standing up there."); return; }
+            var gun = Ride.Gun;
+            game.Sand.Raycast(new Ray(cam.transform.position, cam.transform.forward), 60, out var hit);
+            var flat = hit - Ride.transform.position; flat.y = 0;
+            if (flat.magnitude < 3.2f + gun.Radius * 0.5f) flat = Quaternion.Euler(0, yaw, 0) * Vector3.forward * (3.2f + gun.Radius * 0.5f);      // not under the own wheels
+            flat = Vector3.ClampMagnitude(flat, gun.Reach);
+            aim = Ride.transform.position + flat; aim.y = game.Sand.Height(aim.x, aim.z);
+
+            float room = Ride.Capacity - Ride.Load - tray;
+            bool full = room < 0.01f;
+            if (held && !full && AtBelt) { held = false; NoDigging(); }
+            if (held && full && Time.time > nextFullHint) { nextFullHint = Time.time + 2.5f; game.Hud.Toast("TANK FULL! Tell your driver to go to the conveyor."); game.Sfx.Play("full", 0.6f); }
+            working = held && !full;
+            if (working)
+            {
+                float got = game.Sand.Dig(aim, gun.Radius, Mathf.Min(gun.Rate * game.Upgrades.Suction * Time.deltaTime, room));
+                tray += got; Count(got);
+                if (got > 0) Stream(aim, Ride.Muzzle, 320 * Time.deltaTime, gun.Radius * 0.5f);
+                game.Sfx.Motor(gun.Sound, Fullness);
+            }
+            if (Time.time > nextTray) { nextTray = Time.time + 0.1f; EmptyTray(); }
+            planar = Vector3.zero;
+        }
+
+        void EmptyTray() { if (tray > 0) game.Net.Fill(Ride, tray); tray = 0; }
+
+        /// From the wheel to the turret and back, if nobody sits there.
+        public void SwapSeat()
+        {
+            if (Gunning ? Ride.Driver >= 0 : Ride.Gunner >= 0) { game.Hud.Toast(Gunning ? "Somebody is driving already." : "Somebody is standing up there already."); return; }
+            var m = Ride; EmptyTray();
+            if (!Gunning) { m.Driver = -1; game.Net.SendMachine(m); }
+            Board(m, !Gunning);
         }
 
         /// The driver holds the button for digging.
@@ -518,15 +571,17 @@ namespace Sahara
             game.Hud.Toast($"{amount:N0} L loaded.  {truck.Info.Name}: {Mathf.Min(1, truck.Load / truck.Capacity) * 100:0} % full");
         }
 
-        public void Board(Machine m)
+        public void Board(Machine m, bool gunner = false)
         {
             if (Emoting) { body.StopEmote(); Emotes(default, false, false); }
-            Ride = m; m.Driver = game.Net.Me; game.Net.SendMachine(m);
+            Ride = m; Gunning = gunner; working = Wants = false;
+            if (!gunner) { m.Driver = game.Net.Me; game.Net.SendMachine(m); }
             cc.enabled = false; grounded = true; fall = 0;
             Hold(0);
             yaw = rideYaw = m.Heading; pitch = behind ? 18 : m.Flies ? 30 : 12; lastLook = Time.time;
             game.Sfx.Play("board", 0.8f);
-            game.Hud.Toast($"{m.Info.Name.ToUpperInvariant()}!  {m.Help}");
+            if (gunner) game.Hud.Toast(Keys.Fill(m.Driver >= 0 ? $"{m.Gun.Name.ToUpperInvariant()}!  Hold the mouse button and aim at the sand" : $"{m.Gun.Name.ToUpperInvariant()}!  Aim and suck. {{Jump}}: back to the wheel"));
+            else game.Hud.Toast($"{m.Info.Name.ToUpperInvariant()}!  {(m.Armed ? Keys.Fill("{Jump}: up to the turret") : m.Help)}");
         }
 
         /// force: somebody else has the machine, so this player has to get out whether there is room or not.
@@ -537,8 +592,9 @@ namespace Sahara
                 if (!force) { game.Hud.Toast("No room to get out here!"); return false; }
                 spot = Ride.transform.position + Vector3.up;
             }
-            if (Ride.Driver == game.Net.Me) { Ride.Driver = -1; game.Net.SendMachine(Ride); }
-            Ride = null; game.Sfx.Play("leave", 0.7f);
+            EmptyTray();
+            if (!Gunning && Ride.Driver == game.Net.Me) { Ride.Driver = -1; game.Net.SendMachine(Ride); }
+            Ride = null; Gunning = working = false; game.Sfx.Play("leave", 0.7f);
             body.transform.localScale = Vector3.one;
             HoldSlot();
             Teleport(spot, yaw, 14);
@@ -564,7 +620,7 @@ namespace Sahara
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Options.View + (Ride && !behind ? Mathf.Min(10, Ride.Speed * 0.6f) : Ride ? 0 : Hopping ? 9 : 10 * charge), Time.deltaTime * 5);
             if (Ride)
             {
-                Ride.PlaceDriver(transform, body.transform);
+                if (Gunning) Ride.PlaceGunner(transform, body.transform); else Ride.PlaceDriver(transform, body.transform);
                 body.Animate(Vector3.zero, 0, true, false, transform.position + transform.forward, Tools.All[0], false);
             }
             bool scene = Time.time < sceneUntil;
@@ -589,7 +645,7 @@ namespace Sahara
             if (!behind) { FirstPerson(rot); return; }
             if (Ride)
             {
-                Ride.CameraRig(out var centre, out var far);
+                Ride.CameraRig(out var centre, out var far); if (Gunning) centre += Vector3.up * 1.7f;
                 var back = rot * new Vector3(0, 0.12f, -1);
                 if (Physics.SphereCast(centre, 0.3f, back.normalized, out var wall, far)) far = Mathf.Max(1.5f, wall.distance);
                 var at = centre + back.normalized * far;
@@ -612,6 +668,7 @@ namespace Sahara
             if (Ride)
             {
                 duck = Mathf.MoveTowards(duck, Ride.InGarage && !Ride.Flies ? 0.6f : 1, Time.deltaTime * 1.5f);
+                if (Gunning) { Ride.Point(rot * Vector3.forward); cam.transform.SetPositionAndRotation(Ride.GunEye(rot), rot); arms.Steer(0, working ? 2.5f : 0.5f); eyeY = 0; return; }
                 float steer = Mathf.Clamp(Mathf.DeltaAngle(yaw, Ride.Heading) / 40, -1, 1);
                 cam.transform.SetPositionAndRotation(Ride.Eye(duck), rot);
                 arms.Steer(Ride.Flies ? -steer : Ride.Steering, 1 + Ride.Speed * 0.3f);
@@ -630,9 +687,11 @@ namespace Sahara
 
         public float Unload(float litres)
         {
-            float sold = Mathf.Min(litres, Load);
-            SetLoad(Load - sold);
-            Earn(sold);
+            // The tank belongs to the driver; what the own bag holds goes after that
+            float lap = Lap, sold = Gunning ? 0 : Mathf.Min(litres, Load);
+            if (sold > 0) SetLoad(Load - sold);
+            lap = Mathf.Min(lap, litres - sold); load -= lap; sold += lap;
+            game.World.Mine.Earned += Earn(sold);
             return sold;
         }
 
@@ -646,12 +705,13 @@ namespace Sahara
 
         public float LitrePrice => 0.1f * game.Upgrades.SandPrice ;
 
-        public void Earn(float litres)
+        public long Earn(float litres)
         {
             moneyFraction += litres * LitrePrice;
             int whole = Mathf.FloorToInt(moneyFraction + 0.001f);
             moneyFraction -= whole;
             AddMoney(whole);
+            return whole;
         }
 
         /// What robots and helpers bring in, in dollars per second. Shown above the money, so nobody wonders where it comes from.

@@ -3,7 +3,7 @@
 Diese Datei ist für alle, die hier mitarbeiten, und für ihr Claude. **Bitte zuerst lesen und nach jeder größeren
 Änderung aktualisieren** (Abschnitte „Stand“, „Offen“ und „Verlauf“).
 
-Stand: 01.01.2027
+Stand: 02.01.2027
 
 ## Worum es geht
 
@@ -59,7 +59,7 @@ Plugin und Server müssen dieselbe Version haben, also immer beide zusammen aktu
 - 16 Sammelstufen von „Bare Hands“ bis „The Holy Vacuum“, in fünf Seltenheiten.
 - Shop mit Fahrzeugen, Tuning, Sandpreis, Taschen, Schuhen, Robotern und Helfern.
 - 4 Fahrzeuge, alle mit eigener Aufgabe:
-  - **Sand Flea:** schneller Buggy, nur zum Fahren (kein Tank, sammelt nichts).
+  - **Sand Flea:** schneller Buggy, erst nur zum Fahren (kein Tank, sammelt nichts). Später kann man ihm ein Sauggeschütz aufs Dach kaufen, siehe fünfte Runde.
   - **The Big Comb:** Erntemaschine mit breiter Walze, 350.000 L Tank.
   - **Big Bertha:** LKW zum Hinstellen. Sammelt nichts selbst, ist das Zwischenlager: Hinten mit E Sand einladen, vorne einsteigen und
     zum Band fahren. Wer mit einem anderen Fahrzeug vorbeifährt, lädt automatisch um. Fährt als Einziger nie allein heim.
@@ -87,7 +87,7 @@ Plugin und Server müssen dieselbe Version haben, also immer beide zusammen aktu
 9. Vogelperspektive auf die eigene Wüste.
 
 **Standardtasten:** WASD laufen, Shift rennen/Turbo, Leertaste springen/steigen, C sinken (UFO), linke Maustaste sammeln,
-E benutzen, V Kamera, B halten für Emotes, P Wüste von oben, 1–5 oder Mausrad Inventar, ESC Menü.
+E benutzen, V Kamera, B halten für Emotes, P Wüste von oben, TAB halten für die Statistik, 1–5 oder Mausrad Inventar, ESC Menü.
 
 **Dritte Runde (Liste nach dem ersten gemeinsamen Spielen, 01.01.2027)**
 - Meldungen in der Mitte sind kleiner.
@@ -108,6 +108,15 @@ E benutzen, V Kamera, B halten für Emotes, P Wüste von oben, 1–5 oder Mausra
   - **Tuba of Doom** (Mythic, Stufe 13): bläst eine Sandwelle 32 m weit durch die Wüste. Rückstoß, und wer nach unten bläst, fliegt hoch.
   - Mitspieler, die im Weg stehen, werden durch die Luft geschleudert (`PlayerController.Shove`).
 - Gespeichert wird nur die Nummer der Stufe. Wer eine ersetzte Waffe schon hatte, hat jetzt automatisch die neue.
+
+**Fünfte Runde (Statistik und Buggy-Geschütz, 02.01.2027)**
+- **TAB halten** zeigt, wer wie viel Sand gesammelt hat, wer am meisten Geld eingebracht hat (selbst am Band verkaufter Sand) und wer beim Roulette am
+  meisten verloren hat. Steht in der Welt (`Tally` in `Worlds.cs`: `World.Mine` für den Host, `Guest.Tally` für Gäste), auch für Leute, die gerade nicht da
+  sind. Gezählt wird ab dieser Version. Die Roulette-Spalte erscheint erst, wenn jemand gespielt hat, damit die Tafel das Casino nicht verrät.
+- **Buggy-Geschütz** (Shop: BUGGY TURRET, drei Stufen): Roof Sucker (250.000 $, ab 0,5 %), Double Trouble (4 Mio. $, ab 3 %), Dune Gobbler (20 Mio. $, ab
+  10 %). Einer fährt, einer steht oben und saugt, der Tank gehört dem Buggy. E steigt auf den freien Platz, Leertaste wechselt zwischen Lenkrad und
+  Geschütz. Allein geht es auch, aber nur im Stehen. Absichtlich nicht stärker als zwei Leute mit guten Waffen, dafür viel schneller am Band.
+- Der Fahrer verkauft den Tank und bekommt das Geld in der Statistik, der Schütze bekommt den Sand.
 
 **Mehrspieler**
 - Hauptmenü > Multiplayer: „Spiel hosten“ oder den 6-stelligen Code vom Host eintippen und „Beitreten“. Der Code steht beim Host im
@@ -157,6 +166,7 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 | `Sfx` | alle Sounds und Musik |
 | `Net` | Mehrspieler: hosten, beitreten, alles abgleichen |
 | `Steam` | Steam starten, Code und Lobby, Einladungen, Verbindungen annehmen und aufbauen |
+| `Scoreboard` | Statistik-Tafel auf TAB |
 | `Link` | eine Verbindung über Steam, Nachrichtentypen |
 | `Friend` | Figur und Namensschild der Mitspieler |
 | `Worlds` | Dateiformat der Spielstände, Einstellungen |
@@ -186,6 +196,8 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 - Preise und Grenzen (`Price`, `Need` in `Tools.cs`, `Machine.cs`, `Upgrades.cs`) hängen zusammen. Wer Saugleistung, Tank oder
   Radius ändert, sollte danach den Bot laufen lassen. Mit `BOT_PLAN=1` rechnet er passende Preise aus (siehe README dort).
 - Bei einer Attacke gräbt nur der, der sie auslöst (`PlayerController.Bite`). Die Mitspieler sehen nur die Show (`Msg.Strike`), die Löcher kommen wie immer als `Msg.Digs`.
+- Wer am Geschütz steht, sagt jeder selbst über `Look.Gunning`. `Machine.Driver` ist nur der Fahrer, und nur ihm (oder dem Host) gehört die Ladung: Der Schütze liefert über
+  `Net.Fill`. „Ist das Fahrzeug besetzt?“ immer mit `Machine.Busy` fragen, nicht nur mit `Driver`.
 - `Standalone: STEAMWORKS_NET` in `ProjectSettings.asset` nicht entfernen. Fehlt es, trägt das Steam-Paket es bei jedem Play nach, Unity lädt mitten im
   Spiel neu, und danach hängt alles mit tausenden Fehlern. `Editor/PlayGuard.cs` verhindert das Neuladen während des Spielens zusätzlich.
 - UFO und „The Holy Vacuum“ sind absichtlich fast gleich stark. Kleine Änderungen am UFO-Tank kippen das.
@@ -194,7 +206,7 @@ In der Szene steht nur ein Objekt mit `SaharaGame`. Alles andere wird beim Start
 
 Automatische Tests und ein Bot, der das ganze Spiel durchspielt, liegen in `Tools/SmokeTest/` (Anleitung im README dort).
 **Nie in diesem Projekt ausführen, immer in einer Kopie:** Der Test löscht Welten und baut die Szene neu.
-Teile: `menu`, `game`, `old`, `pic`, `fun`, `fun2`.
+Teile: `menu`, `game`, `turret`, `old`, `pic`, `fun`, `fun2`.
 
 Der Mehrspieler-Test liegt in `Tools/NetTest/`: drei Spiele auf einem Rechner, ebenfalls nur in einer Kopie. Steam muss dafür laufen.
 
@@ -212,3 +224,4 @@ Der Mehrspieler-Test liegt in `Tools/NetTest/`: drei Spiele auf einem Rechner, e
   Helfer, kein Graben am Band. `Net.Protocol` ist jetzt 3.
 - 01.01.2027: Vierte Runde (siehe oben): alle Waffen neu modelliert, drei davon mit eigener Attacke. `Net.Protocol` ist jetzt 4. Alle Testteile, der Bot (4,0 Stunden) und der Mehrspieler-Test bestanden.
 - 01.01.2027: Chicken Bazooka und Laser Pointer raus, dafür Pogo of Doom und Tuba of Doom, der Hammer wirbelt jetzt. The Big Comb: 350.000 L Tank (vorher 150.000), schneller und stärker. Fahrzeuge fahren erst nach 5 Minuten heim. Alle Testteile, Bot und Mehrspieler-Test bestanden.
+- 02.01.2027: Fünfte Runde (siehe oben): Statistik auf TAB und Sauggeschütz für den Buggy. `Net.Protocol` ist jetzt 5, alle brauchen also die neue Version. Alle Testteile, Bot und Mehrspieler-Test bestanden.

@@ -9,22 +9,23 @@ namespace Sahara
         public Vector3 At, Velocity, Aim;
         public float Yaw, Fullness;
         public int Hand, Ride;          // Hand: tool or Tools.FindBase + find; Ride: number of the machine or -1
-        public bool Grounded, Working, Pouring, Emoting;
+        public bool Grounded, Working, Pouring, Emoting, Gunning;      // Gunning: at the turret of the buggy, not at the wheel
 
         public void Write(Packet p)
         {
             p.Write(At); p.Write(Velocity); p.Write(Aim); p.Write(Yaw); p.Write((byte)(Mathf.Clamp01(Fullness) * 255)); p.Write((byte)Hand); p.Write((sbyte)Ride);
-            p.Write((byte)((Grounded ? 1 : 0) | (Working ? 2 : 0) | (Pouring ? 4 : 0) | (Emoting ? 8 : 0)));
+            p.Write((byte)((Grounded ? 1 : 0) | (Working ? 2 : 0) | (Pouring ? 4 : 0) | (Emoting ? 8 : 0) | (Gunning ? 16 : 0)));
         }
 
         public static Look Read(System.IO.BinaryReader r)
         {
             var l = new Look { At = r.Vector(), Velocity = Vector3.ClampMagnitude(r.Vector(), 60), Aim = r.Vector(), Yaw = r.Number(), Fullness = r.ReadByte() / 255f, Hand = r.ReadByte(), Ride = r.ReadSByte() };
             int f = r.ReadByte();
-            l.Grounded = (f & 1) != 0; l.Working = (f & 2) != 0; l.Pouring = (f & 4) != 0; l.Emoting = (f & 8) != 0;
+            l.Grounded = (f & 1) != 0; l.Working = (f & 2) != 0; l.Pouring = (f & 4) != 0; l.Emoting = (f & 8) != 0; l.Gunning = (f & 16) != 0;
             bool tool = l.Hand < Tools.All.Length, find = l.Hand >= Tools.FindBase && l.Hand < Tools.FindBase + FindInfo.All.Length;
             if (!tool && !find) l.Hand = 0;
             if (l.Ride < -1 || l.Ride >= Machine.All.Length) l.Ride = -1;
+            if (l.Ride != Machine.Buggy) l.Gunning = false;
             return l;
         }
     }
@@ -76,7 +77,8 @@ namespace Sahara
             if (Now.Ride >= 0)
             {
                 riding = true; Carry(0);
-                game.Base.Garaged(Now.Ride).PlaceDriver(transform, Body.transform);
+                var m = game.Base.Garaged(Now.Ride);
+                if (Now.Gunning) m.PlaceGunner(transform, Body.transform); else m.PlaceDriver(transform, Body.transform);
                 Body.Animate(Vector3.zero, 0, true, false, transform.position + transform.forward, Tools.All[0], false);
             }
             else

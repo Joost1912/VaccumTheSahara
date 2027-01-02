@@ -89,12 +89,12 @@ namespace Sahara
                 var c = g.Upgrades.Categories[i];
                 if (!c.Personal && !team) { team = true; yy -= 4; Header("TEAM"); }
                 int index = i;
-                var b = Add(sideButtons, hud.Box(content, new(4, yy), new(SideW - 10, 51), Pill), Pill, PillHover, () => { Select(index); game.Sfx.Ui("click", 0.7f); });
-                var label = Title(b.Area, c.Name, 27, Palette.Cream, TextAnchor.MiddleLeft, new(24, 3), new(260, 45));
-                for (int d = 0; d < c.Rarity; d++) Diamond(b.Area, new(SideW - 42 - d * 23, 25.5f), 14, c.Color);
-                if (c.Rarity == 0) Diamond(b.Area, new(SideW - 42, 25.5f), 14, c.Color);
+                var b = Add(sideButtons, hud.Box(content, new(4, yy), new(SideW - 10, 47), Pill), Pill, PillHover, () => { Select(index); game.Sfx.Ui("click", 0.7f); });
+                var label = Title(b.Area, c.Name, 27, Palette.Cream, TextAnchor.MiddleLeft, new(24, 1), new(260, 45));
+                for (int d = 0; d < c.Rarity; d++) Diamond(b.Area, new(SideW - 42 - d * 23, 23.5f), 14, c.Color);
+                if (c.Rarity == 0) Diamond(b.Area, new(SideW - 42, 23.5f), 14, c.Color);
                 tabs.Add((b, label, c));
-                yy -= 57;
+                yy -= 52;
             }
             hint = Hud.Text(content, "", 24, new(0.72f, 0.67f, 0.80f), TextAnchor.MiddleRight, new(CardsX, 4), new(W - CardsX - 8, 34));
 
@@ -208,6 +208,7 @@ namespace Sahara
             void Extra(string id, Vector3 p, float s = 1) => Kit.Model(m, "Gear/" + id, p, default, s);
             if (c.Shelf == Shelf.Machines)
                 foreach (var (id, p, s) in Machine.All[item.Index].Fittings) Extra(id, p, s);
+            else if (c.Shelf == Shelf.Turret) Extra("TurretGun" + (item.Index + 1), Machine.GunAt);
             else if (c.Shelf == Shelf.Helpers) Helpers.Dress(m, item.Index);
             else if (c.Shelf == Shelf.Robots && item.Index == 1) { Extra("Bob", new(0.95f, 0, -0.55f), 0.85f); Extra("Bob", new(-0.95f, 0, -0.55f), 0.85f); }
             else if (item.Model == "Tools/Tool4") Kit.Model(m, "Tools/Bag4", new(0, -0.035f, 0.42f), new(110, 0, 0)).localScale = new(0.8f, 1, 0.8f);
@@ -217,7 +218,7 @@ namespace Sahara
             var box = rs[0].bounds;
             foreach (var r in rs) box.Encapsulate(r.bounds);
             float reach = Mathf.Max(box.extents.y * 1.15f, new Vector2(box.extents.x, box.extents.z).magnitude * 0.92f);
-            float k = (c.Personal ? 1.22f : c.Shelf == Shelf.Machines ? 1.12f : 0.98f) / reach;
+            float k = (c.Personal ? 1.22f : c.Shelf == Shelf.Machines ? 1.12f : c.Shelf == Shelf.Turret ? 1.35f : 0.98f) / reach;
             m.localScale *= k;
             m.localPosition = -(box.center - spot.position) * k;
             foreach (var t in spot.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = StageLayer;
@@ -235,7 +236,7 @@ namespace Sahara
             cam.transform.localPosition = -sun * 5 + Vector3.up * 1.7f;
             cam.transform.LookAt(spot.position);
             // Swing around the best side: long tools almost from the side, everything else three-quarters.
-            card.Yaw = Mathf.Atan2(-sun.x, -sun.z) * Mathf.Rad2Deg + (c.Personal ? 62 : c.Shelf == Shelf.Machines ? 42 : 12);
+            card.Yaw = Mathf.Atan2(-sun.x, -sun.z) * Mathf.Rad2Deg + (c.Personal ? 62 : c.Shelf is Shelf.Machines or Shelf.Turret ? 42 : 12);
             card.Swing = c.Personal ? 32 : 38;
             lamp.transform.localPosition = sun * 1.8f + Vector3.up * 1.4f;
             cam.enabled = false;

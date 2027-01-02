@@ -13,7 +13,7 @@ namespace Sahara
     [DefaultExecutionOrder(-50)]
     public class Net : MonoBehaviour
     {
-        public const int Protocol = 4, MostPlayers = 8;
+        public const int Protocol = 5, MostPlayers = 8;
         enum Mode { Off, Joining, Guest, Host }
 
         /// A guest as the host sees them.
@@ -35,7 +35,7 @@ namespace Sahara
         Link line;                      // a guest's connection to the host
         long earned; double sold;       // what this guest has brought in since joining
         bool greeted;
-        float nextMove, nextDigs, nextBlocks, nextStats, nextCrew, nextKit, nextPing, asked = -99;
+        float nextMove, nextDigs, nextBlocks, nextStats, nextCrew, nextKit, nextPing, nextBoard, asked = -99;
 
         public bool Active => mode is Mode.Guest or Mode.Host;
         public bool Hosting => mode == Mode.Host;
@@ -168,9 +168,10 @@ namespace Sahara
                 if (game.Player.Ride && game.Player.Ride.Driver == Me) SendMachine(game.Player.Ride);
                 if (Guest) SendEarned();
             }
-            if (Guest) { if (now > nextKit) { nextKit = now + 3; SendKit(); } return; }
+            if (Guest) { if (now > nextKit) { nextKit = now + 1; SendKit(); } return; }
             if (peers.Count == 0) { game.Sand.Touched.Clear(); return; }
             if (now > nextStats) { nextStats = now + 0.25f; SendStats(); }
+            if (now > nextBoard) { nextBoard = now + 1; SendBoard(); }
             if (now > nextBlocks) { nextBlocks = now + 0.1f; SendBlocks(); }
             if (now > nextCrew && (game.Robots.Count > 0 || game.Helpers.Anybody)) { nextCrew = now + 0.1f; var p = Packet.Of(Msg.Crew); game.Robots.Write(p); game.Helpers.Write(p); Tell(p); }
         }
@@ -254,7 +255,7 @@ namespace Sahara
                     if (double.IsNaN(s) || double.IsInfinity(s)) return false;
                     game.Player.AddShared(e2 - p.Earned); p.Earned = e2; game.Base.Sold += Math.Max(0, s - p.Sold); p.Sold = s;
                     break;
-                case Msg.Kit: p.Bag.Tier = r.ReadByte(); p.Bag.Load = r.Number(); p.Bag.Tools = r.Numbers(); p.Bag.Pockets = r.Numbers(); break;
+                case Msg.Kit: p.Bag.Tier = r.ReadByte(); p.Bag.Load = r.Number(); p.Bag.Tools = r.Numbers(); p.Bag.Pockets = r.Numbers(); p.Bag.Tally = Tally.Read(r); break;
                 case Msg.Ask: Sell(p, r.ReadByte(), r.ReadByte(), r.ReadByte()); break;
                 case Msg.Found: { int id = r.ReadInt16(); if (game.Finds.Remove(id)) TellFound(id, p.Id); break; }
                 case Msg.Exhibit: { int k = r.ReadByte(); if (k < FindInfo.All.Length) game.Base.Museum.Accept(k, p.Id); break; }
@@ -266,7 +267,7 @@ namespace Sahara
                         driver = driver < 0 ? -1 : p.Id; b[2] = (byte)(sbyte)driver;
                         m.Receive(driver, r); Pass(b, p); break;
                     }
-                case Msg.Home: { int n = r.ReadByte(); if (n >= Machine.All.Length) return false; var m = game.Base.Garaged(n); if (m.Driver < 0) { m.SendHome(); SendHome(n, false); } break; }
+                case Msg.Home: { int n = r.ReadByte(); if (n >= Machine.All.Length) return false; var m = game.Base.Garaged(n); if (!m.Busy) { m.SendHome(); SendHome(n, false); } break; }
                 case Msg.Fill: { int n = r.ReadByte(); if (n >= Machine.All.Length) return false; Fill(game.Base.Garaged(n), Mathf.Max(0, r.Number())); break; }
                 case Msg.Name: { int n = r.ReadByte(); game.Helpers.Name(n, r.ReadString()); Pass(b, p); break; }
                 case Msg.Knock: game.World.Casino = true; Pass(b, p); break;
@@ -296,7 +297,7 @@ namespace Sahara
 
             // Their copy of the world has their own tools and pockets in it
             var w = JsonUtility.FromJson<World>(JsonUtility.ToJson(game.World));
-            w.Id = ""; w.Version = 2; w.Guests.Clear(); w.Owed = 0; w.Tier = p.Bag.Tier; w.Load = p.Bag.Load; w.Tools = p.Bag.Tools; w.Pockets = p.Bag.Pockets;
+            w.Id = ""; w.Version = 2; w.Guests.Clear(); w.Owed = 0; w.Tier = p.Bag.Tier; w.Load = p.Bag.Load; w.Tools = p.Bag.Tools; w.Pockets = p.Bag.Pockets; w.Mine = p.Bag.Tally ??= new();
             string label = JsonUtility.ToJson(w); var sand = game.Sand.Snapshot();
             p.Packing = Task.Run(() =>
             {
@@ -343,6 +344,38 @@ namespace Sahara
                 if (p.Id == 0) continue;
                 var q = Packet.Of(Msg.Stats); q.Write(game.Player.Money); q.Write(p.Earned); q.Write(game.Sand.RemovedLitres); q.Write(game.Base.Sold); q.Write(game.Player.TeamRate); p.Send(q.Done());
             }
+        }
+
+        // ---------- who has done what ----------
+
+        /// One line of the board on TAB. Id -1: played here once, but is not here now.
+        public readonly struct Score
+        {
+            public readonly int Id; public readonly string Name; public readonly Tally Tally;
+            public Score(int id, string name, Tally tally) { Id = id; Name = name; Tally = tally; }
+        }
+        readonly List<Score> board = new();      // a guest's copy of what the host has counted
+
+        public List<Score> Scores()
+        {
+            if (Guest) return board;
+            board.Clear();
+            if (!Active) Introduce();
+            board.Add(new(0, MyName, game.World.Mine));
+            foreach (var g in game.World.Guests)
+            {
+                var p = peers.Find(x => x.Id > 0 && x.Bag == g);
+                if (p != null || (g.Tally != null && !g.Tally.Empty)) board.Add(new(p?.Id ?? -1, p?.Name ?? g.Name, g.Tally ??= new()));
+            }
+            return board;
+        }
+
+        void SendBoard()
+        {
+            var all = Scores(); all.Sort((a, b) => (b.Id >= 0).CompareTo(a.Id >= 0));
+            var p = Packet.Of(Msg.Board); int n = Mathf.Min(all.Count, 24); p.Write((byte)n);
+            for (int i = 0; i < n; i++) { p.Write((sbyte)all[i].Id); p.Write(all[i].Name ?? ""); all[i].Tally.Write(p); }
+            Tell(p);
         }
 
         readonly List<int> quiet = new();
@@ -406,9 +439,9 @@ namespace Sahara
                 case Msg.Found: { int id = r.ReadInt16(); game.Finds.Gone(id, r.ReadByte() == Me); break; }
                 case Msg.Exhibit: { int k = r.ReadByte(); game.Base.Museum.Show(k, r.ReadByte()); break; }
                 case Msg.Peak: game.Mountains.Queue(r.ReadByte()); break;
-                case Msg.Machine: { var m = game.Base.Garaged(r.ReadByte()); int driver = r.ReadSByte(); if (driver != Me) { if (game.Player.Ride == m && driver >= 0) Throw(m, driver); if (game.Player.Ride != m) m.Receive(driver, r); } break; }
+                case Msg.Machine: { var m = game.Base.Garaged(r.ReadByte()); int driver = r.ReadSByte(); if (driver != Me) { if (game.Player.Drives(m) && driver >= 0) Throw(m, driver); if (!game.Player.Drives(m)) m.Receive(driver, r); } break; }
                 case Msg.Home: { var m = game.Base.Garaged(r.ReadByte()); if (r.ReadBoolean()) m.GoHome(); else m.SendHome(); break; }
-                case Msg.Eject: { var m = game.Base.Garaged(r.ReadByte()); if (game.Player.Ride == m) Throw(m, 0); break; }
+                case Msg.Eject: { var m = game.Base.Garaged(r.ReadByte()); if (game.Player.Drives(m)) Throw(m, 0); break; }
                 case Msg.Crew: game.Robots.Read(r); game.Helpers.Read(r); break;
                 case Msg.Throw: game.Helpers.Toss(r.Vector(), r.Vector(), r.ReadByte()); break;
                 case Msg.Fill: Fill(game.Base.Garaged(r.ReadByte()), Mathf.Max(0, r.Number())); break;
@@ -416,6 +449,10 @@ namespace Sahara
                 case Msg.Knock: game.World.Casino = true; break;
                 case Msg.Spin: Watch(r); break;
                 case Msg.Finale: game.StartFinale(); break;
+                case Msg.Board:
+                    board.Clear();
+                    for (int n = r.ReadByte(); n > 0; n--) { int id = r.ReadSByte(); string name = Clean(r.ReadString(), 16); var t = Tally.Read(r); board.Add(new(id, name, id == Me ? game.World.Mine : t)); }
+                    break;
             }
         }
 
@@ -446,7 +483,7 @@ namespace Sahara
         {
             if (!Guest || !game.Playing) return;
             var w = new World(); game.Player.Store(w);
-            var p = Packet.Of(Msg.Kit); p.Write((byte)w.Tier); p.Write(w.Load); p.Write(w.Tools); p.Write(w.Pockets); Tell(p);
+            var p = Packet.Of(Msg.Kit); p.Write((byte)w.Tier); p.Write(w.Load); p.Write(w.Tools); p.Write(w.Pockets); game.World.Mine.Write(p); Tell(p);
         }
 
         // ---------- both ----------

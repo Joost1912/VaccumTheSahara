@@ -311,14 +311,14 @@ namespace Sahara
             waiting = -1;
             for (int i = 0; i < Keys.All.Length + 3; i++)
             {
-                bool left = i % 2 == 0; float x = left ? 170 : 980, y = 822 - i / 2 * 98;
-                var r = Plate(new(x, y), new(770, 82), Dark, Edge);
+                bool left = i % 2 == 0; float x = left ? 170 : 980, y = 826 - i / 2 * 86;
+                var r = Plate(new(x, y), new(770, 76), Dark, Edge);
                 bool own = i < Keys.All.Length;
                 string label = own ? Keys.All[i].label : new[] { "Sand sammeln", "Platz im Inventar", "Menü" }[i - Keys.All.Length];
-                UpgradeMenu.Title(r, label, 28, own ? Palette.Cream : OffText, TextAnchor.MiddleLeft, new(28, 12), new(430, 58));
-                if (!own) { UpgradeMenu.Title(r, new[] { "LINKE MAUSTASTE", "1 - 5, MAUSRAD", "ESC" }[i - Keys.All.Length], 26, OffText, TextAnchor.MiddleCenter, new(470, 12), new(280, 58)); continue; }
+                UpgradeMenu.Title(r, label, 28, own ? Palette.Cream : OffText, TextAnchor.MiddleLeft, new(28, 9), new(430, 58));
+                if (!own) { UpgradeMenu.Title(r, new[] { "LINKE MAUSTASTE", "1 - 5, MAUSRAD", "ESC" }[i - Keys.All.Length], 26, OffText, TextAnchor.MiddleCenter, new(470, 9), new(280, 58)); continue; }
                 int n = i;
-                var b = Add(game.Hud.Box(r, new(480, 11), new(260, 60), Off), Off, GoldEdge, null);
+                var b = Add(game.Hud.Box(r, new(480, 8), new(260, 60), Off), Off, GoldEdge, null);
                 var t = UpgradeMenu.Title(b.Area, Keys.Name((Act)i), 30, Gold, TextAnchor.MiddleCenter, new(8, 4), new(244, 52));
                 b.Click = () => { if (waiting >= 0) Show(Page.Controls); else { waiting = n; boundFrame = Time.frameCount; t.text = "Taste drücken..."; t.color = Palette.Cream; b.Normal = b.Hover = Palette.Red; } };
             }
